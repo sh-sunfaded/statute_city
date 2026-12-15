@@ -104,7 +104,7 @@ dotnet tools/StatuteCity.BatchCheck/bin/Debug/net8.0/StatuteCity.BatchCheck.dll 
   - 端末ではアプリを同時に2つ動かせないので、BatchCheck はスクショをプロセス B (⑥ の再実行) の起動より前に撮るようにした。結果の内容は変わらない。
   - スクショは端末内 (`.../files/screenshots/`) に保存されるので、見るときは `adb pull` で取り出す。
 
-### 確認できたコマンド列 (CIで使う形)
+### 確認できたコマンド列 (CIで使う形。S4 でこの手順を `scripts/ci/run-checks.sh` にまとめた。`docs/s4-ci.md`)
 
 ```
 dotnet test

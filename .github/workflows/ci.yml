@@ -1,0 +1,94 @@
+name: ci
+
+# Unit tests run on a GitHub-hosted runner. The Unity jobs need a self-hosted runner that has Unity 6.3 installed and
+# activated (see docs/s4-ci.md for the setup and the labels).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: dotnet test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test --nologo
+
+  unity-linux:
+    name: Unity Linux (Mono)
+    needs: core
+    # Never run code from a fork on the self-hosted machine.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, unity]
+    timeout-minutes: 60
+    env:
+      UNITY: ${{ vars.UNITY_LINUX_PATH }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: scripts/ci/run-checks.sh linux
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: batch-report-linux
+          path: out/linux/
+          if-no-files-found: warn
+
+  unity-linux-il2cpp:
+    name: Unity Linux (IL2CPP)
+    needs: core
+    # Never run code from a fork on the self-hosted machine.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, unity]
+    timeout-minutes: 90
+    env:
+      UNITY: ${{ vars.UNITY_LINUX_PATH }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: scripts/ci/run-checks.sh linux-il2cpp
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: batch-report-linux-il2cpp
+          path: out/linux-il2cpp/
+          if-no-files-found: warn
+
+  unity-windows:
+    name: Unity Windows
+    needs: core
+    # Never run code from a fork on the self-hosted machine.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, windows, unity]
+    timeout-minutes: 60
+    env:
+      UNITY: ${{ vars.UNITY_WINDOWS_PATH }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: scripts/ci/run-checks.sh windows
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: batch-report-windows
+          path: out/windows/
+          if-no-files-found: warn
