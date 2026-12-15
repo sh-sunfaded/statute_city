@@ -127,3 +127,4 @@ S1/S2 で仕様にない点をこちらで決めたもの。正本 canvas と照
 12. (同上) スクショで、ゾーン名の文字がタイル下端に重なっている。内容の確認には支障がないので手を入れていない。
 13. (同上) IL2CPP も Linux スタンドアロンで確認した。`BuildPlayer.BuildLinuxIl2cpp` を追加し (出力 `Build/LinuxIl2cpp/`)、`BuildLinux` はビルドごとに Mono を明示するようにした。IL2CPP のプレイヤーでもバッチ6本が全緑でハッシュは Mono と同一。Android (ARM64) での確認は S5 に残る。
 14. (2026-12-15 追記) Windows ビルドも Linux 上の wine で確認した (バッチ6本が全緑、ハッシュは Linux と同一)。実機の Windows では未確認。
+15. (同上) Android 実機 (motorola edge 40 neo) でも確認した。`BuildPlayer.BuildAndroid` (IL2CPP / ARM64 / Development、INTERNET 権限を強制) で作った APK で、バッチ6本が全緑、ハッシュは他と同一、スクショも通った。実機用に `scripts/android-bridge-launch.sh` を追加した。端末ではアプリを2つ同時に動かせないため、BatchCheck のスクショをプロセス B の起動前に移した (仕様の変更ではなく順序の調整)。Unity に Android モジュール (Android Build Support、SDK/NDK、OpenJDK 17) を入れた。

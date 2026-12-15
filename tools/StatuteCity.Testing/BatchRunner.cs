@@ -156,6 +156,28 @@ namespace StatuteCity.Testing
                     report.Scenarios.Add(await RunScenario(primary, file, sc, "A"));
                 }
 
+                // Taken before the second process starts: on a device only one instance of the app can run at a time,
+                // so launching process B ends process A.
+                if (o.TakeScreenshot)
+                {
+                    var shot = await primary.Screenshot();
+                    if (shot.Ok)
+                    {
+                        report.ScreenshotStatus = "ok";
+                        report.ScreenshotDetail = shot.Body.Get("path").StringValue;
+                    }
+                    else if (shot.Status == 503)
+                    {
+                        report.ScreenshotStatus = "unavailable";
+                        report.ScreenshotDetail = shot.ErrorCode;
+                    }
+                    else
+                    {
+                        report.ScreenshotStatus = "error";
+                        report.ScreenshotDetail = shot.ToString();
+                    }
+                }
+
                 foreach (var (file, sc) in scenarios.Where(x => x.sc.SeparateProcess))
                 {
                     ScenarioOutcome a = report.Scenarios.First(x => string.Equals(x.File, file, StringComparison.Ordinal));
@@ -179,26 +201,6 @@ namespace StatuteCity.Testing
                         {
                             b.Errors.Add("hash differs between processes: A=" + a.StateHash + " B=" + b.StateHash);
                         }
-                    }
-                }
-
-                if (o.TakeScreenshot)
-                {
-                    var shot = await primary.Screenshot();
-                    if (shot.Ok)
-                    {
-                        report.ScreenshotStatus = "ok";
-                        report.ScreenshotDetail = shot.Body.Get("path").StringValue;
-                    }
-                    else if (shot.Status == 503)
-                    {
-                        report.ScreenshotStatus = "unavailable";
-                        report.ScreenshotDetail = shot.ErrorCode;
-                    }
-                    else
-                    {
-                        report.ScreenshotStatus = "error";
-                        report.ScreenshotDetail = shot.ToString();
                     }
                 }
             }

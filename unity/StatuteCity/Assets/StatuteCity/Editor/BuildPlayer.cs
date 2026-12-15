@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 
@@ -33,11 +34,28 @@ namespace StatuteCity.EditorTools
             Build(BuildTarget.StandaloneLinux64, "Build/LinuxIl2cpp/StatuteCity.x86_64", ScriptingImplementation.IL2CPP);
         }
 
+        /// <summary>Application id of the Android development build (scripts/android-bridge-launch.sh uses the same value).</summary>
+        public const string AndroidApplicationId = "com.DefaultCompany.StatuteCity";
+
+        /// <summary>
+        /// Development APK for a connected device: IL2CPP, ARM64, with the INTERNET permission forced on
+        /// (the bridge listens on loopback, which still needs it on Android). Output: Build/Android/StatuteCity.apk.
+        /// </summary>
+        public static void BuildAndroid()
+        {
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, AndroidApplicationId);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.forceInternetPermission = true;
+            EditorUserBuildSettings.buildAppBundle = false;
+            Build(BuildTarget.Android, "Build/Android/StatuteCity.apk", ScriptingImplementation.IL2CPP);
+        }
+
         private static void Build(BuildTarget target, string output, ScriptingImplementation backend = ScriptingImplementation.Mono2x)
         {
             EnsureScene();
             // Pinned per build so that the result does not depend on what the project settings happen to hold.
-            PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, backend);
+            var group = target == BuildTarget.Android ? NamedBuildTarget.Android : NamedBuildTarget.Standalone;
+            PlayerSettings.SetScriptingBackend(group, backend);
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },

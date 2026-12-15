@@ -95,6 +95,12 @@ dotnet tools/StatuteCity.BatchCheck/bin/Debug/net8.0/StatuteCity.BatchCheck.dll 
 - IL2CPP でも同じ結果になった。`BuildPlayer.BuildLinuxIl2cpp` (出力は `Build/LinuxIl2cpp/`、`GameAssembly.so` ができる) でビルドしたプレイヤーで、バッチ6本が全緑、stateHash は Mono と同一、⑥ は2プロセスで一致、スクショも通った。IL2CPP での埋め込みリソース (`data/*.json`) の読み込みと NFKC 正規化は .NET と一致している。
   - `BuildLinux` は Mono、`BuildLinuxIl2cpp` は IL2CPP に、ビルドごとにバックエンドを固定する (プロジェクト設定の値に依存しない)。
 - Windows (`BuildPlayer.BuildWindows`、Mono のみ。Unity に Windows 用の IL2CPP のバリエーションは入っていない) のプレイヤーも、Linux 上の wine 11 (`wine StatuteCity.exe -batchmode -logFile - -bridgeJson {bridgeJson}`) でバッチ6本が全緑、stateHash は Linux と同一、⑥ は2プロセスで一致、スクショも通った。実機の Windows ではなく wine 上での確認であり、スクショの保存先は wine のプレフィックス内 (`C:\users\<user>\AppData\LocalLow\DefaultCompany\StatuteCity\screenshots\`) になる。
+- Android 実機 (motorola edge 40 neo、Android 15、arm64-v8a) でも、IL2CPP / ARM64 の Development APK でバッチ6本が全緑、stateHash は Linux・Windows と同一、⑥ は2プロセス (アプリの再起動) で一致、スクショも通った。ブリッジは端末のループバックで待ち受け、`adb forward` でホストに繋ぐ。INTERNET 権限は `BuildAndroid` が強制的に付ける。
+  - ビルド: `Unity -batchmode -quit -projectPath unity/StatuteCity -executeMethod StatuteCity.EditorTools.BuildPlayer.BuildAndroid` (出力 `Build/Android/StatuteCity.apk`)
+  - インストール: `adb install -r -t unity/StatuteCity/Build/Android/StatuteCity.apk`
+  - 検査: `StatuteCity.BatchCheck --require-screenshot --report out/batch-report.json -- scripts/android-bridge-launch.sh {bridgeJson}`。ラッパーはアプリを再起動し、端末の `bridge.json` (`/sdcard/Android/data/<pkg>/files/`) を待って、ポートを `adb forward` し、ホスト側の `bridge.json` を書く。環境変数 `ADB` (adb のパス) と `ANDROID_SERIAL` (端末) を使える。
+  - 端末ではアプリを同時に2つ動かせないので、BatchCheck はスクショをプロセス B (⑥ の再実行) の起動より前に撮るようにした。結果の内容は変わらない。
+  - スクショは端末内 (`.../files/screenshots/`) に保存されるので、見るときは `adb pull` で取り出す。
 
 ### 確認できたコマンド列 (CIで使う形)
 
@@ -121,5 +127,5 @@ dotnet tools/StatuteCity.BatchCheck/bin/Debug/net8.0/StatuteCity.BatchCheck.dll 
 
 ## 未確認の点
 
-- Androidでは、ループバックでもソケットを開くためにINTERNET権限が要る。UnityのInternet Accessが「Auto」なら System.Net の使用で自動的に付くはずだが、未確認。
-- IL2CPP は Linux スタンドアロンで確認した。Android (ARM64、モバイルの ICU 等) でも同じハッシュになるかは S5 で確認する。
+- Android の AAB (リリース用) と Development Build でないビルドでのブリッジ停止は未確認。実機の確認は Development APK のみ。
+- 実機の Windows での確認 (wine 上のみ)。
