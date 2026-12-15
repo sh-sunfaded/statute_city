@@ -94,6 +94,7 @@ dotnet tools/StatuteCity.BatchCheck/bin/Debug/net8.0/StatuteCity.BatchCheck.dll 
 - スクショは3ゾーン・16本の重みバー・状態表示 (seed、turn、statutes、loopholes) が描かれていることを目視で確認した。
 - IL2CPP でも同じ結果になった。`BuildPlayer.BuildLinuxIl2cpp` (出力は `Build/LinuxIl2cpp/`、`GameAssembly.so` ができる) でビルドしたプレイヤーで、バッチ6本が全緑、stateHash は Mono と同一、⑥ は2プロセスで一致、スクショも通った。IL2CPP での埋め込みリソース (`data/*.json`) の読み込みと NFKC 正規化は .NET と一致している。
   - `BuildLinux` は Mono、`BuildLinuxIl2cpp` は IL2CPP に、ビルドごとにバックエンドを固定する (プロジェクト設定の値に依存しない)。
+- Windows (`BuildPlayer.BuildWindows`、Mono のみ。Unity に Windows 用の IL2CPP のバリエーションは入っていない) のプレイヤーも、Linux 上の wine 11 (`wine StatuteCity.exe -batchmode -logFile - -bridgeJson {bridgeJson}`) でバッチ6本が全緑、stateHash は Linux と同一、⑥ は2プロセスで一致、スクショも通った。実機の Windows ではなく wine 上での確認であり、スクショの保存先は wine のプレフィックス内 (`C:\users\<user>\AppData\LocalLow\DefaultCompany\StatuteCity\screenshots\`) になる。
 
 ### 確認できたコマンド列 (CIで使う形)
 
