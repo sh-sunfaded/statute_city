@@ -1,0 +1,14 @@
+{
+    "name": "StatuteCity.Bridge",
+    "rootNamespace": "StatuteCity.Bridge",
+    "references": ["StatuteCity.Core"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

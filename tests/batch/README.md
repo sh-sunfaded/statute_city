@@ -1,6 +1,6 @@
 # バッチ検査シナリオ
 
-S1仕様書§13・設計書§6のバッチ検査6本。S1ではコアを直接呼んで検査し (`BatchScenarioTests`)、S2では同じファイルを検査ブリッジ経由で流す。
+S1仕様書§13・設計書§6のバッチ検査6本。`BatchScenarioTests` がコアを直接呼んで検査し、`StatuteCity.BatchCheck` (S2) が同じファイルを検査ブリッジ経由で流す。判定は両者とも `ScenarioChecker` で行う。`separateProcess: true` のシナリオは別プロセスでもう一度流してハッシュを比べる。
 
 | ファイル | 検査 |
 |---|---|

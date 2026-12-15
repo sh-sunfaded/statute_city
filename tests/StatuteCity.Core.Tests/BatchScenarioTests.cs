@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using StatuteCity.Core;
-using StatuteCity.Runner;
+using StatuteCity.Testing;
 using Xunit;
 using static StatuteCity.Core.Tests.TestSupport;
 
@@ -43,33 +43,9 @@ namespace StatuteCity.Core.Tests
             Scenario sc = Load(file);
             var run = sc.Run(DefaultEngine());
             Assert.True(run.IsOk, run.IsOk ? "" : run.Error.ToString());
-            GameState s = run.Value;
-            JsonValue x = sc.Expect;
-            Assert.NotNull(x);
-
-            JsonValue v;
-            if ((v = x.Get("turn")) != null) Assert.Equal(v.IntValue, s.Turn);
-            if ((v = x.Get("runEnded")) != null) Assert.Equal(v.BoolValue, s.RunEnded);
-            if ((v = x.Get("endingId")) != null) Assert.Equal(v.Kind == JsonKind.Null ? (int?)null : (int)v.IntValue, s.EndingId);
-            if ((v = x.Get("loopholeCount")) != null) Assert.Equal(v.IntValue, s.LoopholeCount);
-            if ((v = x.Get("validCount")) != null) Assert.Equal(v.IntValue, s.ValidStatuteCount());
-            if ((v = x.Get("w")) != null) Assert.Equal(v.Items.Select(i => (int)i.IntValue).ToArray(), s.W);
-            if ((v = x.Get("statutes")) != null)
-            {
-                var actual = StateSerializer.ToJsonValue(s).Get("statutes").Items;
-                foreach (var m in v.Members)
-                {
-                    var st = actual.Single(a => string.Equals(a.Get("id").StringValue, m.Key, StringComparison.Ordinal));
-                    foreach (var f in m.Value.Members)
-                    {
-                        Assert.True(string.Equals(CanonicalJson.Write(f.Value), CanonicalJson.Write(st.Get(f.Key)), StringComparison.Ordinal),
-                            file + " " + m.Key + "." + f.Key + ": expected " + CanonicalJson.Write(f.Value) + " got " + CanonicalJson.Write(st.Get(f.Key)));
-                    }
-                }
-            }
-            v = x.Get("stateHash");
-            Assert.NotNull(v);
-            Assert.Equal(v.StringValue, StateSerializer.Hash(s));
+            var errors = ScenarioChecker.Check(sc.Expect, StateSerializer.ToJsonValue(run.Value));
+            Assert.True(errors.Count == 0, file + ": " + string.Join("; ", errors));
+            Assert.NotNull(sc.Expect.Get("stateHash"));
         }
 
         [Fact]

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using StatuteCity.Core;
+using StatuteCity.Testing;
 
 namespace StatuteCity.Runner
 {

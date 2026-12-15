@@ -1,0 +1,253 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using StatuteCity.Core;
+
+namespace StatuteCity.Testing
+{
+    public sealed class BatchOptions
+    {
+        public string ScenarioDirectory = Path.Combine("tests", "batch");
+        /// <summary>Command that starts a bridge host; "{bridgeJson}" is substituted. Needed for separate-process scenarios.</summary>
+        public List<string> Launch;
+        /// <summary>Use an already running bridge (its bridge.json) as the primary process instead of launching one.</summary>
+        public string AttachBridgeJson;
+        public string WorkDirectory = Path.Combine(Path.GetTempPath(), "statute-city-batch");
+        public TimeSpan StartupTimeout = TimeSpan.FromSeconds(120);
+        /// <summary>When true, a 503 from /screenshot fails the batch; otherwise it is reported as skipped.</summary>
+        public bool RequireScreenshot;
+        public bool TakeScreenshot = true;
+    }
+
+    public sealed class ScenarioOutcome
+    {
+        public string File;
+        public string Name;
+        public string Process;
+        public string StateHash;
+        public List<string> Errors = new List<string>();
+        public bool Ok { get { return Errors.Count == 0; } }
+    }
+
+    public sealed class BatchReport
+    {
+        public List<ScenarioOutcome> Scenarios = new List<ScenarioOutcome>();
+        public string ScreenshotStatus = "not_run"; // ok | unavailable | error | not_run
+        public string ScreenshotDetail;
+        public List<string> Errors = new List<string>();
+        public bool ScreenshotRequired;
+
+        public bool Ok
+        {
+            get
+            {
+                if (Errors.Count > 0 || Scenarios.Count == 0) return false;
+                if (Scenarios.Any(s => !s.Ok)) return false;
+                if (string.Equals(ScreenshotStatus, "error", StringComparison.Ordinal)) return false;
+                if (ScreenshotRequired && !string.Equals(ScreenshotStatus, "ok", StringComparison.Ordinal)) return false;
+                return true;
+            }
+        }
+
+        public JsonValue ToJson()
+        {
+            var list = new List<JsonValue>();
+            foreach (var s in Scenarios)
+            {
+                list.Add(new JsonObjectBuilder()
+                    .Add("file", s.File).Add("name", s.Name).Add("process", s.Process).Add("ok", s.Ok)
+                    .Add("stateHash", s.StateHash)
+                    .Add("errors", JsonValue.Arr(s.Errors.Select(JsonValue.Str).ToList()))
+                    .Build());
+            }
+            return new JsonObjectBuilder()
+                .Add("ok", Ok)
+                .Add("scenarios", JsonValue.Arr(list))
+                .Add("screenshot", new JsonObjectBuilder().Add("status", ScreenshotStatus).Add("detail", ScreenshotDetail).Add("required", ScreenshotRequired).Build())
+                .Add("errors", JsonValue.Arr(Errors.Select(JsonValue.Str).ToList()))
+                .Build();
+        }
+
+        public string Summary()
+        {
+            var sb = new StringBuilder();
+            foreach (var s in Scenarios)
+            {
+                sb.Append(s.Ok ? "PASS " : "FAIL ").Append(s.File).Append(" [").Append(s.Process).Append("] ").Append(s.StateHash).Append('\n');
+                foreach (var e in s.Errors) sb.Append("     ").Append(e).Append('\n');
+            }
+            sb.Append("screenshot: ").Append(ScreenshotStatus);
+            if (ScreenshotDetail != null) sb.Append(" (").Append(ScreenshotDetail).Append(')');
+            sb.Append('\n');
+            foreach (var e in Errors) sb.Append("ERROR ").Append(e).Append('\n');
+            sb.Append(Ok ? "ALL GREEN" : "FAILED").Append('\n');
+            return sb.ToString();
+        }
+    }
+
+    /// <summary>
+    /// Batch check through the bridge (design v0.6 6, batches 1-6). Scenarios run in order in the primary process;
+    /// scenarios marked separateProcess are run again in a freshly launched second process and the hashes compared.
+    /// </summary>
+    public static class BatchRunner
+    {
+        public static async Task<BatchReport> Run(BatchOptions o)
+        {
+            var report = new BatchReport { ScreenshotRequired = o.RequireScreenshot };
+            var scenarios = new List<(string file, Scenario sc)>();
+            string[] files;
+            try
+            {
+                files = Directory.GetFiles(o.ScenarioDirectory, "*.json").OrderBy(f => f, StringComparer.Ordinal).ToArray();
+            }
+            catch (Exception ex)
+            {
+                report.Errors.Add("cannot list scenarios: " + ex.Message);
+                return report;
+            }
+            foreach (string f in files)
+            {
+                var sc = Scenario.Parse(File.ReadAllText(f, new UTF8Encoding(false)));
+                if (!sc.IsOk)
+                {
+                    report.Errors.Add(Path.GetFileName(f) + ": " + sc.Error);
+                    continue;
+                }
+                scenarios.Add((Path.GetFileName(f), sc.Value));
+            }
+            if (o.AttachBridgeJson == null && (o.Launch == null || o.Launch.Count == 0))
+            {
+                report.Errors.Add("either a launch command or --attach is required");
+                return report;
+            }
+            Directory.CreateDirectory(o.WorkDirectory);
+
+            BridgeProcess primaryProcess = null;
+            BridgeClient primary;
+            if (o.AttachBridgeJson != null)
+            {
+                var c = BridgeClient.FromBridgeJson(o.AttachBridgeJson);
+                if (!c.IsOk)
+                {
+                    report.Errors.Add(c.Error.ToString());
+                    return report;
+                }
+                primary = c.Value;
+            }
+            else
+            {
+                var p = await BridgeProcess.Launch(o.Launch, Path.Combine(o.WorkDirectory, "bridge-a.json"), o.StartupTimeout);
+                if (!p.IsOk)
+                {
+                    report.Errors.Add("process A: " + p.Error.Message);
+                    return report;
+                }
+                primaryProcess = p.Value;
+                primary = primaryProcess.Client;
+            }
+
+            try
+            {
+                foreach (var (file, sc) in scenarios)
+                {
+                    report.Scenarios.Add(await RunScenario(primary, file, sc, "A"));
+                }
+
+                foreach (var (file, sc) in scenarios.Where(x => x.sc.SeparateProcess))
+                {
+                    ScenarioOutcome a = report.Scenarios.First(x => string.Equals(x.File, file, StringComparison.Ordinal));
+                    if (o.Launch == null || o.Launch.Count == 0)
+                    {
+                        a.Errors.Add("separate-process check needs a launch command (attach mode cannot start a second process)");
+                        continue;
+                    }
+                    var p = await BridgeProcess.Launch(o.Launch, Path.Combine(o.WorkDirectory, "bridge-b.json"), o.StartupTimeout);
+                    if (!p.IsOk)
+                    {
+                        a.Errors.Add("process B: " + p.Error.Message);
+                        continue;
+                    }
+                    using (p.Value)
+                    {
+                        if (primaryProcess != null && p.Value.Process.Id == primaryProcess.Process.Id) a.Errors.Add("process B has the same pid as process A");
+                        ScenarioOutcome b = await RunScenario(p.Value.Client, file, sc, "B");
+                        report.Scenarios.Add(b);
+                        if (!string.Equals(a.StateHash, b.StateHash, StringComparison.Ordinal))
+                        {
+                            b.Errors.Add("hash differs between processes: A=" + a.StateHash + " B=" + b.StateHash);
+                        }
+                    }
+                }
+
+                if (o.TakeScreenshot)
+                {
+                    var shot = await primary.Screenshot();
+                    if (shot.Ok)
+                    {
+                        report.ScreenshotStatus = "ok";
+                        report.ScreenshotDetail = shot.Body.Get("path").StringValue;
+                    }
+                    else if (shot.Status == 503)
+                    {
+                        report.ScreenshotStatus = "unavailable";
+                        report.ScreenshotDetail = shot.ErrorCode;
+                    }
+                    else
+                    {
+                        report.ScreenshotStatus = "error";
+                        report.ScreenshotDetail = shot.ToString();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                report.Errors.Add(ex.GetType().Name + ": " + ex.Message);
+            }
+            finally
+            {
+                if (primaryProcess != null) primaryProcess.Dispose();
+                else primary.Dispose();
+            }
+            return report;
+        }
+
+        public static async Task<ScenarioOutcome> RunScenario(BridgeClient client, string file, Scenario sc, string process)
+        {
+            var o = new ScenarioOutcome { File = file, Name = sc.Name, Process = process };
+            var r = await client.Reset(sc.Seed);
+            if (!r.Ok)
+            {
+                o.Errors.Add("/reset failed: " + r);
+                return o;
+            }
+            for (int i = 0; i < sc.Turns.Count; i++)
+            {
+                var l = await client.Law(sc.Turns[i]);
+                if (!l.Ok)
+                {
+                    o.Errors.Add("/law turn " + (i + 1) + " failed: " + l);
+                    return o;
+                }
+            }
+            var st = await client.State();
+            if (!st.Ok || st.Body == null)
+            {
+                o.Errors.Add("/state failed: " + st);
+                return o;
+            }
+            JsonValue state = st.Body.Get("state");
+            string reported = st.Body.Get("stateHash")?.StringValue;
+            o.StateHash = reported;
+            // The hash the bridge reports must be the hash of the state it returned (end-to-end integrity).
+            if (!string.Equals(reported, ScenarioChecker.Hash(state), StringComparison.Ordinal))
+            {
+                o.Errors.Add("stateHash does not match the returned state");
+            }
+            o.Errors.AddRange(ScenarioChecker.Check(sc.Expect, state));
+            return o;
+        }
+    }
+}

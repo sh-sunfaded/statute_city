@@ -21,5 +21,13 @@
 dotnet test
 ```
 
+## S2 検査ブリッジ
+
+- `src/StatuteCity.Bridge/` — ゲーム内蔵のローカルHTTPサーバー (127.0.0.1のみ、Bearer認証、bridge.json)。UnityEngine非依存
+- `tools/StatuteCity.BridgeHost/` — Unityなしでブリッジを起動するヘッドレスホスト
+- `tools/StatuteCity.BatchCheck/` — ブリッジ経由でバッチ検査6本を流すCLI
+- `unity/StatuteCity/` — Unity側の接続層 (起動・メインスレッド・スクショ・簡易ビュー・ビルドスクリプト)
+- `docs/s2-bridge.md` — API・ステータスコード・実行方法
+
 ## ライセンス
 MPL-2.0 (LICENSE参照)

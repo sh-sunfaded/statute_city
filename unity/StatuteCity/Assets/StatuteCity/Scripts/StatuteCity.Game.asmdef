@@ -1,0 +1,17 @@
+{
+    "name": "StatuteCity.Game",
+    "rootNamespace": "StatuteCity.Game",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "StatuteCity.Core.dll",
+        "StatuteCity.Bridge.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,120 @@
+using System;
+using System.Globalization;
+using System.IO;
+using StatuteCity.Bridge;
+using StatuteCity.Core;
+using UnityEngine;
+
+namespace StatuteCity.Game
+{
+    /// <summary>
+    /// Creates the game objects at startup (no scene setup needed) and, when enabled, starts the inspection bridge.
+    ///
+    /// The bridge starts in the editor, in development builds, in -batchmode, or with -bridge. -noBridge disables it.
+    /// Command-line options (player or editor):
+    ///   -bridgeJson PATH    where to write bridge.json (default: Application.persistentDataPath/bridge.json)
+    ///   -bridgePort N       port (default 0 = any free port)
+    ///   -bridgeToken T      fixed token (default: random per launch)
+    ///   -bridgeSeed N       seed before the first /reset (default 0)
+    ///   -screenshotDir DIR  /screenshot output (default: Application.persistentDataPath/screenshots)
+    /// Headless batch run: ./StatuteCity.x86_64 -batchmode -logFile - -bridgeJson /tmp/bridge.json
+    /// (do not pass -nographics if /screenshot is needed).
+    /// </summary>
+    public sealed class BridgeBootstrap : MonoBehaviour
+    {
+        private BridgeServer _server;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void CreateOnLoad()
+        {
+            if (FindAnyObjectByType<BridgeBootstrap>() != null) return;
+            var go = new GameObject("StatuteCity");
+            DontDestroyOnLoad(go);
+            go.AddComponent<BridgeBootstrap>();
+        }
+
+        private void Awake()
+        {
+            Application.runInBackground = true;
+            if (Application.isBatchMode) Application.targetFrameRate = 30;
+
+            var engine = Engine.CreateDefault();
+            if (!engine.IsOk)
+            {
+                Debug.LogError("[StatuteCity] data error: " + engine.Error);
+                return;
+            }
+
+            var dispatcher = gameObject.AddComponent<MainThreadDispatcher>();
+            var view = gameObject.AddComponent<CityView>();
+
+            var options = new BridgeOptions
+            {
+                BridgeJsonPath = Arg("-bridgeJson") ?? Path.Combine(Application.persistentDataPath, "bridge.json"),
+                ScreenshotDirectory = Arg("-screenshotDir") ?? Path.Combine(Application.persistentDataPath, "screenshots"),
+                Token = Arg("-bridgeToken"),
+                Port = IntArg("-bridgePort", 0),
+                InitialSeed = IntArg("-bridgeSeed", 0),
+            };
+
+            if (!BridgeEnabled())
+            {
+                // Without the bridge the game still owns a session; the UI (later stages) drives it directly.
+                view.Bind(new BridgeSession(engine.Value, options.InitialSeed));
+                return;
+            }
+
+            _server = new BridgeServer(engine.Value, options);
+            _server.Log.LineWritten += line => Debug.Log("[StatuteCity.Bridge] " + line);
+            view.Bind(_server.Session);
+            var started = _server.Start(dispatcher, new UnityScreenshotProvider(dispatcher, () => view.Camera));
+            if (!started.IsOk)
+            {
+                Debug.LogError("[StatuteCity] bridge failed to start: " + started.Error);
+                _server = null;
+                if (Application.isBatchMode) Application.Quit(3);
+            }
+        }
+
+        private void OnApplicationQuit()
+        {
+            if (_server != null) _server.Stop();
+        }
+
+        private void OnDestroy()
+        {
+            if (_server != null) _server.Stop();
+        }
+
+        private static bool BridgeEnabled()
+        {
+            if (HasArg("-noBridge")) return false;
+            return Application.isEditor || Debug.isDebugBuild || Application.isBatchMode || HasArg("-bridge");
+        }
+
+        private static bool HasArg(string name)
+        {
+            foreach (string a in Environment.GetCommandLineArgs())
+            {
+                if (string.Equals(a, name, StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
+        private static string Arg(string name)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (string.Equals(args[i], name, StringComparison.Ordinal)) return args[i + 1];
+            }
+            return null;
+        }
+
+        private static int IntArg(string name, int fallback)
+        {
+            string v = Arg(name);
+            return v != null && int.TryParse(v, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int n) ? n : fallback;
+        }
+    }
+}

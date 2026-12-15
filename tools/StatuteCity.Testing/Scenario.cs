@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using StatuteCity.Core;
 
-namespace StatuteCity.Runner
+namespace StatuteCity.Testing
 {
     /// <summary>A batch scenario (tests/batch/*.json): seed, turns of statutes and expected values.</summary>
     public sealed class Scenario

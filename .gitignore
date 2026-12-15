@@ -3,3 +3,13 @@ obj/
 *.user
 .vs/
 TestResults/
+unity/StatuteCity/Assets/Plugins/StatuteCity/*.dll
+unity/StatuteCity/Assets/Plugins/StatuteCity/*.dll.meta
+unity/StatuteCity/Library/
+unity/StatuteCity/Temp/
+unity/StatuteCity/Logs/
+unity/StatuteCity/UserSettings/
+unity/StatuteCity/Build/
+unity/StatuteCity/obj/
+unity/StatuteCity/*.csproj
+unity/StatuteCity/*.sln
