@@ -27,9 +27,17 @@ namespace StatuteCity.EditorTools
             Build(BuildTarget.StandaloneWindows64, "Build/Windows/StatuteCity.exe");
         }
 
-        private static void Build(BuildTarget target, string output)
+        /// <summary>Same as BuildLinux but with the IL2CPP scripting backend (the Android build uses IL2CPP).</summary>
+        public static void BuildLinuxIl2cpp()
+        {
+            Build(BuildTarget.StandaloneLinux64, "Build/LinuxIl2cpp/StatuteCity.x86_64", ScriptingImplementation.IL2CPP);
+        }
+
+        private static void Build(BuildTarget target, string output, ScriptingImplementation backend = ScriptingImplementation.Mono2x)
         {
             EnsureScene();
+            // Pinned per build so that the result does not depend on what the project settings happen to hold.
+            PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, backend);
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },

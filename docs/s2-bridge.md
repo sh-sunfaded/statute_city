@@ -92,7 +92,8 @@ dotnet tools/StatuteCity.BatchCheck/bin/Debug/net8.0/StatuteCity.BatchCheck.dll 
 - Unity側スクリプトは Unity 6.3 でそのままコンパイルが通った (CSエラー・警告なし)。`FindAnyObjectByType`、`Shader.Find("Sprites/Default")`、`Resources.GetBuiltinResource<Font>` も問題なし。
 - エディタ再生中のブリッジ、`BuildLinux` のプレイヤー (`-batchmode`、`-nographics` なし) のどちらでも、バッチ6本が全緑。stateHash は `HANDOVER.md` §1 の表と一致し、⑥ はプロセスA/Bで一致した。
 - スクショは3ゾーン・16本の重みバー・状態表示 (seed、turn、statutes、loopholes) が描かれていることを目視で確認した。
-- 確認した時点のスクリプティングバックエンドはMono (既定)。IL2CPPは未確認。
+- IL2CPP でも同じ結果になった。`BuildPlayer.BuildLinuxIl2cpp` (出力は `Build/LinuxIl2cpp/`、`GameAssembly.so` ができる) でビルドしたプレイヤーで、バッチ6本が全緑、stateHash は Mono と同一、⑥ は2プロセスで一致、スクショも通った。IL2CPP での埋め込みリソース (`data/*.json`) の読み込みと NFKC 正規化は .NET と一致している。
+  - `BuildLinux` は Mono、`BuildLinuxIl2cpp` は IL2CPP に、ビルドごとにバックエンドを固定する (プロジェクト設定の値に依存しない)。
 
 ### 確認できたコマンド列 (CIで使う形)
 
@@ -114,9 +115,10 @@ dotnet tools/StatuteCity.BatchCheck/bin/Debug/net8.0/StatuteCity.BatchCheck.dll 
 
 - .NET 8 のランタイムがなく .NET 10 だけがある環境では、`DOTNET_ROLL_FORWARD=Major` を付ければ net8.0 のテストとツールがそのまま動く。
 - NixOS ではUnity本体が共有ライブラリを見つけられない。`unityhub` の FHS 環境 (`unityhub-fhs-env`) の下で Unity とプレイヤーを起動する。`steam-run` ではGTK3が足りず起動しなかった。
+- NixOS で IL2CPP をビルドすると、Unity 同梱の clang が `libncurses.so.6` を見つけられず失敗する。FHS 環境の中で `env LD_LIBRARY_PATH=<64ビット版 ncurses の lib> Unity ...` のように渡すと通る (nix ストアの `*-ncurses-6.6/lib` のうち ELF クラスが 64 ビットのもの)。
 - エディタをバックグラウンドで起動する場合は、起動したシェルが終わるとプロセスも止められることがある。呼び出し元が生きている間だけ動かすこと。
 
 ## 未確認の点
 
 - Androidでは、ループバックでもソケットを開くためにINTERNET権限が要る。UnityのInternet Accessが「Auto」なら System.Net の使用で自動的に付くはずだが、未確認。
-- IL2CPP での埋め込みリソース読み込みとNFKC正規化は、Mono のプレイヤーでは .NET と一致した。IL2CPP (Android) でも同じハッシュになるかは S5 で確認する。
+- IL2CPP は Linux スタンドアロンで確認した。Android (ARM64、モバイルの ICU 等) でも同じハッシュになるかは S5 で確認する。

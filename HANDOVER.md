@@ -125,4 +125,4 @@ S1/S2 で仕様にない点をこちらで決めたもの。正本 canvas と照
 10. (2026-12-15 追記) `ProjectVersion.txt` は実際の版 `6000.3.28f1` に更新した。Unityが `Packages/manifest.json` にLinux用ツールチェーン (`com.unity.sdk.linux-x86_64`、`com.unity.toolchain.linux-x86_64-linux`) を自動追加したので、そのまま採用した。
 11. (同上) Unityが生成した `.meta`、`ProjectSettings/*.asset`、`Packages/packages-lock.json` をコミットした。`.gitignore` にあった `Editor.meta`/`Scripts.meta` の除外は、フォルダのmetaだけ欠けて差分が出続けるので外した。ビルドスクリプトが作る `Scenes/` と、エディタの `_Recovery/` はコミットしない。
 12. (同上) スクショで、ゾーン名の文字がタイル下端に重なっている。内容の確認には支障がないので手を入れていない。
-13. (同上) スクリプティングバックエンドはMono (既定) のまま。IL2CPP は S5 (Android) で確認する。
+13. (同上) IL2CPP も Linux スタンドアロンで確認した。`BuildPlayer.BuildLinuxIl2cpp` を追加し (出力 `Build/LinuxIl2cpp/`)、`BuildLinux` はビルドごとに Mono を明示するようにした。IL2CPP のプレイヤーでもバッチ6本が全緑でハッシュは Mono と同一。Android (ARM64) での確認は S5 に残る。
