@@ -11,6 +11,7 @@ namespace StatuteCity.Game
     /// Creates the game objects at startup (no scene setup needed) and, when enabled, starts the inspection bridge.
     ///
     /// The bridge starts in the editor, in development builds, in -batchmode, or with -bridge. -noBridge disables it.
+    /// On Android and iOS it starts only in development builds (-bridge is ignored in release builds).
     /// Command-line options (player or editor):
     ///   -bridgeJson PATH    where to write bridge.json (default: Application.persistentDataPath/bridge.json)
     ///   -bridgePort N       port (default 0 = any free port)
@@ -89,6 +90,9 @@ namespace StatuteCity.Game
         private static bool BridgeEnabled()
         {
             if (HasArg("-noBridge")) return false;
+            // On a phone a release build never opens the bridge, even with -bridge: any app can start the activity with
+            // extra command-line arguments, and the permission set of the release app should not grow a debug surface.
+            if (Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer) return Debug.isDebugBuild;
             return Application.isEditor || Debug.isDebugBuild || Application.isBatchMode || HasArg("-bridge");
         }
 

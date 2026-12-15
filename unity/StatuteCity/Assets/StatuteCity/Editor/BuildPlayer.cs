@@ -50,7 +50,53 @@ namespace StatuteCity.EditorTools
             Build(BuildTarget.Android, "Build/Android/StatuteCity.apk", ScriptingImplementation.IL2CPP);
         }
 
-        private static void Build(BuildTarget target, string output, ScriptingImplementation backend = ScriptingImplementation.Mono2x)
+        /// <summary>
+        /// Release Android App Bundle (non-development, IL2CPP, ARM64). The bridge does not start in this build and the
+        /// INTERNET permission is not requested. Output: Build/AndroidRelease/StatuteCity.aab.
+        /// Env (all optional): STATUTECITY_VERSION (bundle version name), STATUTECITY_VERSION_CODE (integer),
+        /// STATUTECITY_KEYSTORE / STATUTECITY_KEYSTORE_PASS / STATUTECITY_KEY_ALIAS / STATUTECITY_KEY_PASS (release signing;
+        /// without them Unity signs with the debug keystore, which is fine for tester builds only).
+        /// </summary>
+        public static void BuildAndroidRelease()
+        {
+            // Version and signing come from the environment per build; the project settings are put back afterwards
+            // so that a release build does not leave a version bump or key path in the working tree.
+            string oldVersion = PlayerSettings.bundleVersion;
+            int oldCode = PlayerSettings.Android.bundleVersionCode;
+            bool oldCustom = PlayerSettings.Android.useCustomKeystore;
+            string oldKeystore = PlayerSettings.Android.keystoreName;
+            string oldAlias = PlayerSettings.Android.keyaliasName;
+            try
+            {
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, AndroidApplicationId);
+                PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+                PlayerSettings.Android.forceInternetPermission = false;
+                string version = Environment.GetEnvironmentVariable("STATUTECITY_VERSION");
+                if (!string.IsNullOrEmpty(version)) PlayerSettings.bundleVersion = version;
+                if (int.TryParse(Environment.GetEnvironmentVariable("STATUTECITY_VERSION_CODE"), out int code) && code > 0) PlayerSettings.Android.bundleVersionCode = code;
+                string keystore = Environment.GetEnvironmentVariable("STATUTECITY_KEYSTORE");
+                if (!string.IsNullOrEmpty(keystore))
+                {
+                    PlayerSettings.Android.useCustomKeystore = true;
+                    PlayerSettings.Android.keystoreName = keystore;
+                    PlayerSettings.Android.keystorePass = Environment.GetEnvironmentVariable("STATUTECITY_KEYSTORE_PASS");
+                    PlayerSettings.Android.keyaliasName = Environment.GetEnvironmentVariable("STATUTECITY_KEY_ALIAS");
+                    PlayerSettings.Android.keyaliasPass = Environment.GetEnvironmentVariable("STATUTECITY_KEY_PASS");
+                }
+                EditorUserBuildSettings.buildAppBundle = true;
+                Build(BuildTarget.Android, "Build/AndroidRelease/StatuteCity.aab", ScriptingImplementation.IL2CPP, BuildOptions.None);
+            }
+            finally
+            {
+                PlayerSettings.bundleVersion = oldVersion;
+                PlayerSettings.Android.bundleVersionCode = oldCode;
+                PlayerSettings.Android.useCustomKeystore = oldCustom;
+                PlayerSettings.Android.keystoreName = oldKeystore;
+                PlayerSettings.Android.keyaliasName = oldAlias;
+            }
+        }
+
+        private static void Build(BuildTarget target, string output, ScriptingImplementation backend = ScriptingImplementation.Mono2x, BuildOptions options = BuildOptions.Development)
         {
             EnsureScene();
             // Pinned per build so that the result does not depend on what the project settings happen to hold.
@@ -61,7 +107,7 @@ namespace StatuteCity.EditorTools
                 scenes = new[] { ScenePath },
                 locationPathName = output,
                 target = target,
-                options = BuildOptions.Development,
+                options = options,
             });
             if (report.summary.result != BuildResult.Succeeded)
             {

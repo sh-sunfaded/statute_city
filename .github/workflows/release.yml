@@ -1,0 +1,72 @@
+name: release
+
+# Builds the Android release bundle and attaches it to a draft GitHub Release (publish the draft by hand after a look).
+# Runs on a self-hosted runner with Unity 6.3 (Android Build Support, SDK/NDK, OpenJDK) and, optionally, a phone attached over USB
+# (label it `android` to get the device check and the batch check on the device). See docs/s5-android.md.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version name, e.g. 0.1.0 (the release tag is v<version>)'
+        required: true
+
+jobs:
+  android:
+    runs-on: [self-hosted, linux, unity, android]
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      UNITY: ${{ vars.UNITY_LINUX_PATH }}
+      STATUTECITY_VERSION: ${{ inputs.version || github.ref_name }}
+      STATUTECITY_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Normalize the version
+        run: echo "STATUTECITY_VERSION=${STATUTECITY_VERSION#v}" >> "$GITHUB_ENV"
+        shell: bash
+      - name: Release signing key (optional)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        shell: bash
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "STATUTECITY_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "STATUTECITY_KEYSTORE_PASS=${{ secrets.ANDROID_KEYSTORE_PASS }}" >> "$GITHUB_ENV"
+          echo "STATUTECITY_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
+          echo "STATUTECITY_KEY_PASS=${{ secrets.ANDROID_KEY_PASS }}" >> "$GITHUB_ENV"
+      - name: Bundle, apks and apk (+ device check when a phone is attached)
+        run: scripts/ci/android-release.sh
+        shell: bash
+      - name: Batch check on the device (development build of the same commit)
+        run: scripts/ci/android-device-check.sh
+        shell: bash
+      - name: Collect release files
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p dist
+          v="${STATUTECITY_VERSION}"
+          cp out/android/StatuteCity.aab "dist/StatuteCity-$v.aab"
+          cp out/android/StatuteCity-universal.apks "dist/StatuteCity-$v-universal.apks"
+          cp out/android/StatuteCity.apk "dist/StatuteCity-$v.apk"
+          cp out/android-device/batch-report.json dist/batch-report-android.json
+          cp out/android-device/screenshot.png dist/batch-screenshot-android.png || true
+          cp out/android/device-screen.png dist/device-screen-release.png || true
+          cp out/android/device-check.log dist/device-check.log || true
+          (cd dist && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-release
+          path: dist/
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          prerelease: true
+          tag_name: v${{ env.STATUTECITY_VERSION }}
+          files: dist/*
