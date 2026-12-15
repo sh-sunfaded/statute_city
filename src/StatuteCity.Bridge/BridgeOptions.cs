@@ -31,5 +31,14 @@ namespace StatuteCity.Bridge
 
         public int ScreenshotTimeoutMs = 15000;
         public int LogCapacity = 2000;
+
+        /// <summary>
+        /// Model behind /narrate and /interpret. Null uses the deterministic template provider only.
+        /// A provider that fails, is slower than SlmTimeoutMs or answers outside the schema is replaced by the template answer.
+        /// </summary>
+        public StatuteCity.Slm.ISlmProvider SlmProvider;
+
+        /// <summary>Longest wait for the model before the template answer is used (design v0.6: a description in 3 to 6 s).</summary>
+        public int SlmTimeoutMs = StatuteCity.Slm.SlmService.DefaultTimeoutMs;
     }
 }

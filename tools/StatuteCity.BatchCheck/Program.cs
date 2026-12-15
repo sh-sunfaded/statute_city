@@ -22,6 +22,7 @@ namespace StatuteCity.BatchCheck
     ///   --report PATH            write the JSON report
     ///   --work DIR               directory for bridge-a.json / bridge-b.json
     ///   --startup-timeout SEC    wait for the host (default 120)
+    ///   --with-slm               also call /narrate and /interpret after every turn; the state hash must not change
     ///   --require-screenshot     fail when /screenshot is unavailable (503)
     ///   --no-screenshot          skip /screenshot
     /// Exit codes: 0 all green, 1 failures, 2 usage.
@@ -55,6 +56,7 @@ namespace StatuteCity.BatchCheck
                         break;
                     case "--require-screenshot": o.RequireScreenshot = true; break;
                     case "--no-screenshot": o.TakeScreenshot = false; break;
+                    case "--with-slm": o.WithSlm = true; break;
                     default: return Usage();
                 }
             }
@@ -72,7 +74,7 @@ namespace StatuteCity.BatchCheck
 
         private static int Usage()
         {
-            Console.Error.WriteLine("usage: StatuteCity.BatchCheck [--scenarios DIR] [--attach PATH] [--report PATH] [--work DIR] [--startup-timeout SEC] [--require-screenshot] [--no-screenshot] -- <launch command>");
+            Console.Error.WriteLine("usage: StatuteCity.BatchCheck [--scenarios DIR] [--attach PATH] [--report PATH] [--work DIR] [--startup-timeout SEC] [--require-screenshot] [--no-screenshot] [--with-slm] -- <launch command>");
             return 2;
         }
     }

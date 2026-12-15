@@ -1,0 +1,90 @@
+using System;
+using System.Diagnostics;
+using System.Threading.Tasks;
+using StatuteCity.Core;
+
+namespace StatuteCity.Slm
+{
+    /// <summary>
+    /// The only way the game talks to the model. It runs the primary provider off the caller's thread with a timeout,
+    /// validates the answer against the schema, falls back to the deterministic provider on error, timeout or invalid
+    /// output, and records what the player was shown. It never throws and never touches game state.
+    /// </summary>
+    public sealed class SlmService
+    {
+        public const int DefaultTimeoutMs = 6000;
+
+        private readonly ISlmProvider _primary;
+        private readonly ISlmProvider _fallback;
+        private readonly int _timeoutMs;
+
+        public SlmLog Log { get; }
+
+        public SlmService(ISlmProvider primary, ISlmProvider fallback, int timeoutMs = DefaultTimeoutMs, SlmLog log = null)
+        {
+            _primary = primary;
+            _fallback = fallback;
+            _timeoutMs = timeoutMs;
+            Log = log ?? new SlmLog();
+        }
+
+        public async Task<Result<SlmOutcome>> RunAsync(SlmRequest request)
+        {
+            if (request == null) return Result<SlmOutcome>.Fail(ErrorCodes.InvalidInput, "request is null");
+            var sw = Stopwatch.StartNew();
+            string reason = null;
+            string text = null;
+            try
+            {
+                // Task.Run so that a provider that blocks synchronously still cannot hold the caller past the timeout.
+                Task<Result<string>> t = Task.Run(() => _primary.GenerateAsync(request));
+                Task done = await Task.WhenAny(t, Task.Delay(_timeoutMs)).ConfigureAwait(false);
+                if (done != t)
+                {
+                    reason = SlmFallbackReasons.Timeout;
+                }
+                else
+                {
+                    Result<string> r = await t.ConfigureAwait(false);
+                    if (!r.IsOk)
+                    {
+                        reason = SlmFallbackReasons.Error;
+                    }
+                    else
+                    {
+                        Result<string> v = SlmValidator.Validate(request.Kind, r.Value);
+                        if (v.IsOk) text = v.Value;
+                        else reason = SlmFallbackReasons.Invalid;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                reason = SlmFallbackReasons.Error;
+            }
+
+            string source = SlmSources.Primary;
+            if (text == null)
+            {
+                source = SlmSources.Fallback;
+                Result<string> f = await _fallback.GenerateAsync(request).ConfigureAwait(false);
+                if (!f.IsOk) return Result<SlmOutcome>.Fail(f.Error);
+                Result<string> v = SlmValidator.Validate(request.Kind, f.Value);
+                if (!v.IsOk) return Result<SlmOutcome>.Fail(ErrorCodes.Internal, "the fallback provider answered outside the schema: " + v.Error.Message);
+                text = v.Value;
+            }
+
+            var outcome = new SlmOutcome
+            {
+                Kind = request.Kind,
+                Key = request.Key,
+                Text = text,
+                Source = source,
+                FallbackReason = reason,
+                ElapsedMs = sw.ElapsedMilliseconds,
+            };
+            Log.Add(new SlmLogEntry { Key = outcome.Key, Kind = outcome.Kind, Text = outcome.Text, Source = outcome.Source });
+            return Result<SlmOutcome>.Ok(outcome);
+        }
+    }
+}

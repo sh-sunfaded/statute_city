@@ -6,6 +6,7 @@ using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using StatuteCity.Core;
+using StatuteCity.Slm;
 
 namespace StatuteCity.Bridge
 {
@@ -17,6 +18,9 @@ namespace StatuteCity.Bridge
     ///   POST /reset?seed=N           new run
     ///   POST /screenshot             PNG capture (503 when no graphics device)
     ///   GET  /log?tail=N             last N log lines
+    ///   POST /narrate                SLM description of the current state (never changes the state)
+    ///   POST /interpret              {"statute":"..."} SLM interpretation hint (advisory, never applied)
+    ///   GET  /slmlog                 answers shown so far, one JSON object per line (replay log)
     /// Every endpoint needs "Authorization: Bearer &lt;token&gt;". Errors are {"ok":false,"error":{"code","message"}}.
     /// Status codes: 200, 400 (bad input), 401 (auth), 404, 405, 413, 500 (bug), 503 (not ready / no graphics).
     /// </summary>
@@ -28,10 +32,12 @@ namespace StatuteCity.Bridge
         private readonly BridgeOptions _options;
         private readonly BridgeLog _log;
         private readonly string _token;
+        private readonly SlmService _slm;
         private int _shotSeq;
 
-        public BridgeRouter(BridgeSession session, IBridgeDispatcher dispatcher, IScreenshotProvider screenshots, BridgeOptions options, BridgeLog log, string token)
+        public BridgeRouter(BridgeSession session, IBridgeDispatcher dispatcher, IScreenshotProvider screenshots, BridgeOptions options, BridgeLog log, string token, SlmService slm)
         {
+            _slm = slm;
             _session = session;
             _dispatcher = dispatcher;
             _screenshots = screenshots;
@@ -72,6 +78,9 @@ namespace StatuteCity.Bridge
                 case "/reset": return Only(req, "POST", Reset);
                 case "/screenshot": return Only(req, "POST", Screenshot);
                 case "/log": return Only(req, "GET", Log);
+                case "/narrate": return Only(req, "POST", Narrate);
+                case "/interpret": return Only(req, "POST", Interpret);
+                case "/slmlog": return Only(req, "GET", SlmLog);
                 default: return Task.FromResult(Error(404, "not_found", "unknown endpoint " + req.Path));
             }
         }
@@ -229,6 +238,60 @@ namespace StatuteCity.Bridge
             }
             var lines = new List<JsonValue>();
             foreach (string l in _log.Tail(tail)) lines.Add(JsonValue.Str(l));
+            return Task.FromResult(Ok(new JsonObjectBuilder().Add("lines", JsonValue.Arr(lines))));
+        }
+
+        /// <summary>The model runs outside the game thread: only the state snapshot is taken there.</summary>
+        private async Task<HttpResponseData> Narrate(HttpRequestData req)
+        {
+            Task<SlmRequest> snap = _dispatcher.Invoke(() => SlmPrompts.ForNarration(_session.State, _session.Engine.Data));
+            Task done = await Task.WhenAny(snap, Task.Delay(_options.DispatchTimeoutMs)).ConfigureAwait(false);
+            if (done != snap) return Error(503, "game_thread_timeout", "the game thread did not respond within " + _options.DispatchTimeoutMs + " ms");
+            SlmRequest request = await snap.ConfigureAwait(false);
+            var r = await _slm.RunAsync(request).ConfigureAwait(false);
+            if (!r.IsOk) return FromCoreError(r.Error);
+            _log.Write("narrate: " + r.Value.Source + (r.Value.FallbackReason == null ? "" : " (" + r.Value.FallbackReason + ")") + " " + r.Value.ElapsedMs.ToString(CultureInfo.InvariantCulture) + "ms");
+            return Ok(new JsonObjectBuilder()
+                .Add("narration", r.Value.Text)
+                .Add("source", r.Value.Source)
+                .Add("fallbackReason", r.Value.FallbackReason)
+                .Add("elapsedMs", r.Value.ElapsedMs)
+                .Add("turn", request.State.Turn)
+                .Add("stateHash", StateSerializer.Hash(request.State)));
+        }
+
+        private async Task<HttpResponseData> Interpret(HttpRequestData req)
+        {
+            string text;
+            try
+            {
+                text = new UTF8Encoding(false, true).GetString(req.Body);
+            }
+            catch (Exception)
+            {
+                return Error(400, ErrorCodes.InvalidInput, "body is not valid UTF-8");
+            }
+            var parsed = JsonParser.Parse(text);
+            if (!parsed.IsOk) return Error(400, ErrorCodes.InvalidInput, "body is not valid JSON: " + parsed.Error.Message);
+            JsonValue s = parsed.Value.Get("statute");
+            if (s == null || s.Kind != JsonKind.String) return Error(400, ErrorCodes.InvalidInput, "body must be {\"statute\":\"...\"}");
+            if (s.StringValue.Length > _options.MaxStatuteLength) return Error(400, ErrorCodes.InvalidInput, "statute too long (max " + _options.MaxStatuteLength + " chars)");
+            var r = await _slm.RunAsync(SlmPrompts.ForInterpretation(s.StringValue)).ConfigureAwait(false);
+            if (!r.IsOk) return FromCoreError(r.Error);
+            var hint = SlmValidator.ValidateHint(r.Value.Text);
+            if (!hint.IsOk) return Error(500, ErrorCodes.Internal, "validated hint failed to parse again");
+            _log.Write("interpret: " + r.Value.Source + (r.Value.FallbackReason == null ? "" : " (" + r.Value.FallbackReason + ")") + " " + r.Value.ElapsedMs.ToString(CultureInfo.InvariantCulture) + "ms");
+            return Ok(new JsonObjectBuilder()
+                .Add("hint", new JsonObjectBuilder().Add("axis", hint.Value.Axis).Add("direction", hint.Value.Direction).Build())
+                .Add("source", r.Value.Source)
+                .Add("fallbackReason", r.Value.FallbackReason)
+                .Add("elapsedMs", r.Value.ElapsedMs));
+        }
+
+        private Task<HttpResponseData> SlmLog(HttpRequestData req)
+        {
+            var lines = new List<JsonValue>();
+            foreach (string l in _slm.Log.ToLines()) lines.Add(JsonValue.Str(l));
             return Task.FromResult(Ok(new JsonObjectBuilder().Add("lines", JsonValue.Arr(lines))));
         }
 

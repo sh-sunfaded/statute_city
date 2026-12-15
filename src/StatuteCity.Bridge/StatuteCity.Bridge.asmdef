@@ -1,7 +1,7 @@
 {
     "name": "StatuteCity.Bridge",
     "rootNamespace": "StatuteCity.Bridge",
-    "references": ["StatuteCity.Core"],
+    "references": ["StatuteCity.Core", "StatuteCity.Slm"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

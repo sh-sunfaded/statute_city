@@ -80,6 +80,14 @@ namespace StatuteCity.Testing
         public Task<BridgeResponse> Screenshot() { return Send(HttpMethod.Post, "/screenshot", null); }
         public Task<BridgeResponse> Log(int tail) { return Send(HttpMethod.Get, "/log?tail=" + tail.ToString(CultureInfo.InvariantCulture), null); }
 
+        public Task<BridgeResponse> Narrate() { return Send(HttpMethod.Post, "/narrate", null); }
+        public Task<BridgeResponse> SlmLog() { return Send(HttpMethod.Get, "/slmlog", null); }
+
+        public Task<BridgeResponse> Interpret(string statute)
+        {
+            return Send(HttpMethod.Post, "/interpret", CanonicalJson.Write(new JsonObjectBuilder().Add("statute", statute).Build()));
+        }
+
         public Task<BridgeResponse> Reset(int seed)
         {
             return Send(HttpMethod.Post, "/reset?seed=" + seed.ToString(CultureInfo.InvariantCulture), null);

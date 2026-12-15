@@ -2,6 +2,7 @@ using System;
 using System.Security.Cryptography;
 using System.Text;
 using StatuteCity.Core;
+using StatuteCity.Slm;
 
 namespace StatuteCity.Bridge
 {
@@ -16,6 +17,7 @@ namespace StatuteCity.Bridge
 
         public BridgeSession Session { get; }
         public BridgeLog Log { get; }
+        public SlmService Slm { get; }
         public string Token { get; }
         public int Port { get { return _http == null ? 0 : _http.Port; } }
 
@@ -24,6 +26,8 @@ namespace StatuteCity.Bridge
             _options = options ?? new BridgeOptions();
             Log = new BridgeLog(_options.LogCapacity);
             Session = new BridgeSession(engine, _options.InitialSeed);
+            var template = new TemplateSlmProvider(engine);
+            Slm = new SlmService(_options.SlmProvider ?? template, template, _options.SlmTimeoutMs);
             Token = string.IsNullOrEmpty(_options.Token) ? NewToken() : _options.Token;
         }
 
@@ -31,7 +35,7 @@ namespace StatuteCity.Bridge
         public Result<int> Start(IBridgeDispatcher dispatcher, IScreenshotProvider screenshots)
         {
             if (_http != null) return Result<int>.Fail(ErrorCodes.Internal, "already started");
-            var router = new BridgeRouter(Session, dispatcher ?? new LockDispatcher(), screenshots, _options, Log, Token);
+            var router = new BridgeRouter(Session, dispatcher ?? new LockDispatcher(), screenshots, _options, Log, Token, Slm);
             var http = new MiniHttpServer(_options, Log, router.Handle);
             string err = http.Start(_options.Port);
             if (err != null) return Result<int>.Fail(ErrorCodes.Internal, err);

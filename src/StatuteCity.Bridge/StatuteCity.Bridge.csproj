@@ -10,5 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../StatuteCity.Core/StatuteCity.Core.csproj" />
+    <ProjectReference Include="../StatuteCity.Slm/StatuteCity.Slm.csproj" />
   </ItemGroup>
 </Project>

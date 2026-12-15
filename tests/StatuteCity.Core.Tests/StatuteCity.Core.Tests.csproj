@@ -17,5 +17,6 @@
     <ProjectReference Include="../../tools/StatuteCity.Testing/StatuteCity.Testing.csproj" />
     <ProjectReference Include="../../tools/StatuteCity.BridgeHost/StatuteCity.BridgeHost.csproj" />
     <ProjectReference Include="../../src/StatuteCity.Bridge/StatuteCity.Bridge.csproj" />
+    <ProjectReference Include="../../src/StatuteCity.Slm/StatuteCity.Slm.csproj" />
   </ItemGroup>
 </Project>

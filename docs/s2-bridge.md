@@ -38,6 +38,8 @@
 
 `state` を canonical JSON に戻して SHA-256 を取ると `stateHash` と一致する。バッチ検査はこれも毎回確かめる。
 
+S3 で `POST /narrate`、`POST /interpret`、`GET /slmlog` を追加した (SLM 層。状態は変えない)。仕様は `docs/s3-slm.md`。
+
 ### ステータスコード
 
 | コード | 場面 | error.code の例 |

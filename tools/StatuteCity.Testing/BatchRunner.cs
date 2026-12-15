@@ -20,6 +20,8 @@ namespace StatuteCity.Testing
         /// <summary>When true, a 503 from /screenshot fails the batch; otherwise it is reported as skipped.</summary>
         public bool RequireScreenshot;
         public bool TakeScreenshot = true;
+        /// <summary>After every turn, also call /narrate and /interpret and check that the state hash did not change.</summary>
+        public bool WithSlm;
     }
 
     public sealed class ScenarioOutcome
@@ -153,7 +155,7 @@ namespace StatuteCity.Testing
             {
                 foreach (var (file, sc) in scenarios)
                 {
-                    report.Scenarios.Add(await RunScenario(primary, file, sc, "A"));
+                    report.Scenarios.Add(await RunScenario(primary, file, sc, "A", o.WithSlm));
                 }
 
                 // Taken before the second process starts: on a device only one instance of the app can run at a time,
@@ -195,7 +197,7 @@ namespace StatuteCity.Testing
                     using (p.Value)
                     {
                         if (primaryProcess != null && p.Value.Process.Id == primaryProcess.Process.Id) a.Errors.Add("process B has the same pid as process A");
-                        ScenarioOutcome b = await RunScenario(p.Value.Client, file, sc, "B");
+                        ScenarioOutcome b = await RunScenario(p.Value.Client, file, sc, "B", o.WithSlm);
                         report.Scenarios.Add(b);
                         if (!string.Equals(a.StateHash, b.StateHash, StringComparison.Ordinal))
                         {
@@ -216,7 +218,23 @@ namespace StatuteCity.Testing
             return report;
         }
 
-        public static async Task<ScenarioOutcome> RunScenario(BridgeClient client, string file, Scenario sc, string process)
+        /// <summary>The SLM layer is advisory: its answers must be well formed and must leave the state untouched.</summary>
+        private static async Task CheckSlm(BridgeClient client, IEnumerable<string> statutes, int turn, string lawHash, ScenarioOutcome o)
+        {
+            var n = await client.Narrate();
+            string narration = n.Ok ? n.Body.Get("narration")?.StringValue : null;
+            if (string.IsNullOrWhiteSpace(narration)) o.Errors.Add("/narrate turn " + turn + " gave no narration: " + n);
+            foreach (string text in statutes)
+            {
+                var h = await client.Interpret(text);
+                if (!h.Ok || h.Body.Get("hint") == null) o.Errors.Add("/interpret turn " + turn + " failed: " + h);
+            }
+            var st = await client.State();
+            string after = st.Ok ? st.Body.Get("stateHash")?.StringValue : null;
+            if (!string.Equals(after, lawHash, StringComparison.Ordinal)) o.Errors.Add("SLM calls changed the state at turn " + turn + ": " + lawHash + " -> " + after);
+        }
+
+        public static async Task<ScenarioOutcome> RunScenario(BridgeClient client, string file, Scenario sc, string process, bool withSlm = false)
         {
             var o = new ScenarioOutcome { File = file, Name = sc.Name, Process = process };
             var r = await client.Reset(sc.Seed);
@@ -233,6 +251,7 @@ namespace StatuteCity.Testing
                     o.Errors.Add("/law turn " + (i + 1) + " failed: " + l);
                     return o;
                 }
+                if (withSlm) await CheckSlm(client, sc.Turns[i], i + 1, l.Body.Get("stateHash")?.StringValue, o);
             }
             var st = await client.State();
             if (!st.Ok || st.Body == null)

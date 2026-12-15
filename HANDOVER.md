@@ -8,7 +8,7 @@
 |---|---|---|
 | S1 決定論コア | 完了 | `dotnet test` 全緑、仕様書§13の各ケース、別プロセス再実行のハッシュ一致 |
 | S2 検査ブリッジ | 完了 (Unity 6000.3.28f1 のLinuxで確認、2026-12-15) | .NETヘッドレスホストに加え、エディタ再生中のブリッジとビルドしたプレイヤー (`-batchmode`) の両方でバッチ6本が全緑、ハッシュは下表と一致、⑥は2プロセスで一致。スクショは3ゾーン・16本のバー・状態表示を目視で確認。詳細は `docs/s2-bridge.md` |
-| S3 SLM薄層 | 未着手 | — |
+| S3 SLM薄層 | 境界とモックまで完了 (2026-12-15)。**実モデルは未組み込み** | `StatuteCity.Slm` (検査・フォールバック・応答ログ・テンプレート実装)、ブリッジの `/narrate` `/interpret` `/slmlog`、`BatchCheck --with-slm`。SLM ありでもバッチ6本が全緑でハッシュ不変 (.NET・Linux・Android 実機)。詳細は `docs/s3-slm.md` |
 | S4 CI / S5 Android配信 | 未着手 | — |
 
 - `main` の最新は S2 のコミット `2f46d4a`。作業ブランチ `claude/fervent-dijkstra-ctdnif` も同じ内容。
@@ -75,7 +75,7 @@ dotnet test                      # 138件すべて緑になることを確認
 
 ### 3.3 W2
 
-- S3 SLM薄層: 決定論コアは無傷のまま、描写と解釈補助だけに使う。SLMあり/なしでバッチ6本のハッシュが変わらないことが DoD。
+- S3 SLM薄層 (残り): 実モデル (0.5B q4) の組み込みと、実機での応答時間 (3〜6秒)・メモリ・発熱の計測、描写の画面表示。境界とモックは完了済みで、`ISlmProvider` を実装して `BridgeOptions.SlmProvider` に渡せば差し込める (`docs/s3-slm.md`)。12/22 の判断では、計測が基準を下回ればモックのまま出す。
 - S4 CI: GitHub Actions + セルフホステッドランナー。`dotnet test` → `sync-unity-plugins.sh` → `BuildPlayer.BuildLinux/BuildWindows` → `StatuteCity.BatchCheck --require-screenshot --report` の順で、レポートを成果物に添付する。終了コードは 0=全緑、1=失敗、2=使い方の誤り。
 - S5 Android: AAB + APK/.apks。ブリッジは Development Build でのみ起動する。Android ではループバックでもソケットに INTERNET 権限が要る (Player Settings の Internet Access を確認)。
 
@@ -128,3 +128,4 @@ S1/S2 で仕様にない点をこちらで決めたもの。正本 canvas と照
 13. (同上) IL2CPP も Linux スタンドアロンで確認した。`BuildPlayer.BuildLinuxIl2cpp` を追加し (出力 `Build/LinuxIl2cpp/`)、`BuildLinux` はビルドごとに Mono を明示するようにした。IL2CPP のプレイヤーでもバッチ6本が全緑でハッシュは Mono と同一。Android (ARM64) での確認は S5 に残る。
 14. (2026-12-15 追記) Windows ビルドも Linux 上の wine で確認した (バッチ6本が全緑、ハッシュは Linux と同一)。実機の Windows では未確認。
 15. (同上) Android 実機 (motorola edge 40 neo) でも確認した。`BuildPlayer.BuildAndroid` (IL2CPP / ARM64 / Development、INTERNET 権限を強制) で作った APK で、バッチ6本が全緑、ハッシュは他と同一、スクショも通った。実機用に `scripts/android-bridge-launch.sh` を追加した。端末ではアプリを2つ同時に動かせないため、BatchCheck のスクショをプロセス B の起動前に移した (仕様の変更ではなく順序の調整)。Unity に Android モジュール (Android Build Support、SDK/NDK、OpenJDK 17) を入れた。
+16. (2026-12-15 追記) S3 は「境界とモック」を先に作る方針 (A) で進めた。SLM の答えは助言に限り、ゲーム状態に適用しない (適用するとリプレイに応答ログが必須になるため)。描写は 1〜200 文字・制御文字と `<` `>` なし、解釈ヒントは `{"axis":-1〜15,"direction":"up|down|none"}` のみ許可し、外れたらテンプレートの答えに差し替える。タイムアウトは 6 秒。実モデルは手元に 0.5B の GGUF がなく未組み込み (`~/aozora-slm` は約 400 万パラメータの文字単位モデルで重みなし)。`StatuteCity.Slm.dll` も `sync-unity-plugins.sh` でコピーする。
