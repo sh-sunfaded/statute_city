@@ -7,7 +7,7 @@
 | ステージ | 状態 | 根拠 |
 |---|---|---|
 | S1 決定論コア | 完了 | `dotnet test` 全緑、仕様書§13の各ケース、別プロセス再実行のハッシュ一致 |
-| S2 検査ブリッジ | ブリッジ本体は完了。**Unity上は未確認** | .NETのヘッドレスホスト経由でバッチ6本が全緑、⑥は2プロセスでハッシュ一致。Unityでのコンパイル・実行とスクショ目視は未実施 |
+| S2 検査ブリッジ | 完了 (Unity 6000.3.28f1 のLinuxで確認、2026-12-15) | .NETヘッドレスホストに加え、エディタ再生中のブリッジとビルドしたプレイヤー (`-batchmode`) の両方でバッチ6本が全緑、ハッシュは下表と一致、⑥は2プロセスで一致。スクショは3ゾーン・16本のバー・状態表示を目視で確認。詳細は `docs/s2-bridge.md` |
 | S3 SLM薄層 | 未着手 | — |
 | S4 CI / S5 Android配信 | 未着手 | — |
 
@@ -122,3 +122,7 @@ S1/S2 で仕様にない点をこちらで決めたもの。正本 canvas と照
 9. エンディングの座標 (参照点12・隠し4) は暫定値
 
 詳細は `docs/s1-implementation-notes.md` と `docs/s2-bridge.md`。
+10. (2026-12-15 追記) `ProjectVersion.txt` は実際の版 `6000.3.28f1` に更新した。Unityが `Packages/manifest.json` にLinux用ツールチェーン (`com.unity.sdk.linux-x86_64`、`com.unity.toolchain.linux-x86_64-linux`) を自動追加したので、そのまま採用した。
+11. (同上) Unityが生成した `.meta`、`ProjectSettings/*.asset`、`Packages/packages-lock.json` をコミットした。`.gitignore` にあった `Editor.meta`/`Scripts.meta` の除外は、フォルダのmetaだけ欠けて差分が出続けるので外した。ビルドスクリプトが作る `Scenes/` と、エディタの `_Recovery/` はコミットしない。
+12. (同上) スクショで、ゾーン名の文字がタイル下端に重なっている。内容の確認には支障がないので手を入れていない。
+13. (同上) スクリプティングバックエンドはMono (既定) のまま。IL2CPP は S5 (Android) で確認する。

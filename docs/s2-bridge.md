@@ -87,8 +87,36 @@ dotnet tools/StatuteCity.BatchCheck/bin/Debug/net8.0/StatuteCity.BatchCheck.dll 
 - ブリッジが起動するのは、エディタ、Development Build、`-batchmode`、または `-bridge` を付けたとき。`-noBridge` で止められる。リリースビルドでは既定で起動しない。
 - スクショは `Camera.Render` を RenderTexture に描いて `ReadPixels` で読む。`-batchmode` で不安定な `WaitForEndOfFrame` に頼らないため。画面は OnGUI ではなくメッシュと TextMesh で描く (Camera.Render に写るように)。
 
+## Unityでの確認結果 (2026-12-15, Unity 6000.3.28f1, Linux)
+
+- Unity側スクリプトは Unity 6.3 でそのままコンパイルが通った (CSエラー・警告なし)。`FindAnyObjectByType`、`Shader.Find("Sprites/Default")`、`Resources.GetBuiltinResource<Font>` も問題なし。
+- エディタ再生中のブリッジ、`BuildLinux` のプレイヤー (`-batchmode`、`-nographics` なし) のどちらでも、バッチ6本が全緑。stateHash は `HANDOVER.md` §1 の表と一致し、⑥ はプロセスA/Bで一致した。
+- スクショは3ゾーン・16本の重みバー・状態表示 (seed、turn、statutes、loopholes) が描かれていることを目視で確認した。
+- 確認した時点のスクリプティングバックエンドはMono (既定)。IL2CPPは未確認。
+
+### 確認できたコマンド列 (CIで使う形)
+
+```
+dotnet test
+./scripts/sync-unity-plugins.sh
+Unity -batchmode -quit -projectPath unity/StatuteCity -executeMethod StatuteCity.EditorTools.BuildPlayer.BuildLinux
+dotnet build tools/StatuteCity.BatchCheck
+dotnet tools/StatuteCity.BatchCheck/bin/Debug/net8.0/StatuteCity.BatchCheck.dll --require-screenshot --startup-timeout 180 --report out/batch-report.json \
+  -- unity/StatuteCity/Build/Linux/StatuteCity.x86_64 -batchmode -logFile - -bridgeJson {bridgeJson}
+```
+
+- `dotnet test` だけではBatchCheckがビルドされない。上のように `dotnet build` を別に走らせる (または `dotnet build` をソリューション全体で先に実行する)。
+- ディスプレイがない環境では起動コマンドの先頭に `xvfb-run -a` を付ける。
+- エディタ再生中のブリッジに流す場合は `--attach <persistentDataPath>/bridge.json` を付け、`--` 以降はプロセスB用の起動コマンドだけにする。
+- スクショの保存先は `Application.persistentDataPath/screenshots/` (Linuxでは `~/.config/unity3d/<会社名>/<製品名>/screenshots/`)。
+
+### 環境ごとの注意
+
+- .NET 8 のランタイムがなく .NET 10 だけがある環境では、`DOTNET_ROLL_FORWARD=Major` を付ければ net8.0 のテストとツールがそのまま動く。
+- NixOS ではUnity本体が共有ライブラリを見つけられない。`unityhub` の FHS 環境 (`unityhub-fhs-env`) の下で Unity とプレイヤーを起動する。`steam-run` ではGTK3が足りず起動しなかった。
+- エディタをバックグラウンドで起動する場合は、起動したシェルが終わるとプロセスも止められることがある。呼び出し元が生きている間だけ動かすこと。
+
 ## 未確認の点
 
-- Unity 6.3 でのコンパイル・実行は、この環境にUnityがないため確認していない。Unityスクリプトは C# 9 の構文と Core/Bridge のAPIとの整合だけを、UnityEngine抜きのビルドで確かめた。`ProjectVersion.txt` の版 (6000.3.0f1) は仮の値なので、実際に使う版に合わせること。
 - Androidでは、ループバックでもソケットを開くためにINTERNET権限が要る。UnityのInternet Accessが「Auto」なら System.Net の使用で自動的に付くはずだが、未確認。
-- IL2CPP で埋め込みリソース (`data/*.json`) が読めること、NFKC正規化の結果が .NET と一致することは、Unityで ⑥ のハッシュを照合して確かめる必要がある。
+- IL2CPP での埋め込みリソース読み込みとNFKC正規化は、Mono のプレイヤーでは .NET と一致した。IL2CPP (Android) でも同じハッシュになるかは S5 で確認する。

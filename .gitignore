@@ -10,6 +10,11 @@ unity/StatuteCity/Temp/
 unity/StatuteCity/Logs/
 unity/StatuteCity/UserSettings/
 unity/StatuteCity/Build/
+unity/StatuteCity/Assets/StatuteCity/Scenes/
+unity/StatuteCity/Assets/StatuteCity/Scenes.meta
+unity/StatuteCity/Assets/_Recovery/
+unity/StatuteCity/Assets/_Recovery.meta
+out/
 unity/StatuteCity/obj/
 unity/StatuteCity/*.csproj
 unity/StatuteCity/*.sln
