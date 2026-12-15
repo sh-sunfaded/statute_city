@@ -9,5 +9,17 @@
 - `duet/duet-brief.md` — duet用ブリーフ
 - `duet/statute-city-v0.4-duet-result.md` — duetストレステスト結果 (設計書v0.4対象、v0.5で反映済み)
 
+## S1 決定論コア
+
+- `src/StatuteCity.Core/` — 純C#の決定論コア (netstandard2.1 + C# 9、UnityEngine非依存、asmdef同梱)
+- `data/` — `balance.json` (調整値)・`keywords.json` (キーワード辞書)・`endings.json` (参照点12 + 隠し4、暫定座標)
+- `tests/StatuteCity.Core.Tests/` — 単体・性質テスト、`tests/batch/` — バッチ検査6本の入力と期待値
+- `tools/StatuteCity.Runner/` — バッチシナリオを流して状態ハッシュを出すCLI
+- `docs/s1-implementation-notes.md` — 仕様の解釈と追加の記録
+
+```
+dotnet test
+```
+
 ## ライセンス
 MPL-2.0 (LICENSE参照)

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "comment": "Tunable values of the deterministic core (S1 spec 1). All numbers are fixed-point integers with SCALE=1000 unless noted. Gamma (900) and the delta clip (300) are fixed design constants and live in code.",
+  "endThreshold": 800,
+  "turnLimit": 20,
+  "lawLimit": 15,
+  "lawRearm": 4,
+  "distortion": {
+    "map": 1000,
+    "event": 1200
+  },
+  "zoneRateLimit": 1000,
+  "eventExcessUnit": 100,
+  "zones": [
+    { "zoneId": 0, "role": "industrial", "axis": 9, "indicator": 10000, "jitter": 500 },
+    { "zoneId": 1, "role": "commercial", "axis": 11, "indicator": 12000, "jitter": 500 },
+    { "zoneId": 2, "role": "residential", "axis": 8, "indicator": 15000, "jitter": 500 }
+  ]
+}

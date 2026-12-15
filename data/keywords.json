@@ -1,0 +1,540 @@
+{
+  "version": 1,
+  "comment": "Keyword dictionary (S1 spec 4). Matching: longest keyword wins, then larger priority, then ordinal-smallest keyword. delta is fixed-point (SCALE=1000) and is clipped to [-300, 300] per statute. Axes are 0-based (design v0.6 3, axis 1 = index 0).",
+  "keywords": [
+    {
+      "keyword": "イノベーション",
+      "axis": 15,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "インフラ",
+      "axis": 4,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "インフラ予算削減",
+      "axis": 4,
+      "delta": -200,
+      "priority": 10
+    },
+    {
+      "keyword": "ゾーニング",
+      "axis": 2,
+      "delta": 100,
+      "priority": 5
+    },
+    {
+      "keyword": "上下水道",
+      "axis": 4,
+      "delta": 150,
+      "priority": 10
+    },
+    {
+      "keyword": "人口",
+      "axis": 8,
+      "delta": 100,
+      "priority": 0
+    },
+    {
+      "keyword": "介護",
+      "axis": 13,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "企業誘致",
+      "axis": 9,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "住宅",
+      "axis": 8,
+      "delta": 200,
+      "priority": 5
+    },
+    {
+      "keyword": "備蓄",
+      "axis": 14,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "公共交通",
+      "axis": 4,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "公営住宅",
+      "axis": 8,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "公害規制",
+      "axis": 7,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "再エネ",
+      "axis": 14,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "再開発",
+      "axis": 2,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "刑罰",
+      "axis": 5,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "利上げ",
+      "axis": 1,
+      "delta": -200,
+      "priority": 10
+    },
+    {
+      "keyword": "利下げ",
+      "axis": 1,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "医療",
+      "axis": 6,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "医療保険",
+      "axis": 13,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "博物館",
+      "axis": 10,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "原発",
+      "axis": 14,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "取締",
+      "axis": 5,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "商業",
+      "axis": 9,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "増税",
+      "axis": 0,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "大学",
+      "axis": 15,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "失業対策",
+      "axis": 12,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "子育て支援",
+      "axis": 6,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "学校",
+      "axis": 6,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "工場",
+      "axis": 9,
+      "delta": 200,
+      "priority": 5
+    },
+    {
+      "keyword": "年金",
+      "axis": 13,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "建築基準",
+      "axis": 3,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "建築基準緩和",
+      "axis": 3,
+      "delta": -200,
+      "priority": 10
+    },
+    {
+      "keyword": "技術",
+      "axis": 15,
+      "delta": 100,
+      "priority": 0
+    },
+    {
+      "keyword": "排出規制",
+      "axis": 7,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "教育",
+      "axis": 6,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "教育予算削減",
+      "axis": 6,
+      "delta": -250,
+      "priority": 10
+    },
+    {
+      "keyword": "文化財",
+      "axis": 10,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "景観",
+      "axis": 7,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "最低賃金",
+      "axis": 12,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "歳出削減",
+      "axis": 0,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "消防",
+      "axis": 3,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "減税",
+      "axis": 0,
+      "delta": -250,
+      "priority": 10
+    },
+    {
+      "keyword": "環境",
+      "axis": 7,
+      "delta": 100,
+      "priority": 0
+    },
+    {
+      "keyword": "環境規制緩和",
+      "axis": 7,
+      "delta": -250,
+      "priority": 10
+    },
+    {
+      "keyword": "生活保護",
+      "axis": 13,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "産業振興",
+      "axis": 9,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "用途地域",
+      "axis": 2,
+      "delta": 150,
+      "priority": 10
+    },
+    {
+      "keyword": "病院",
+      "axis": 6,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "発電",
+      "axis": 14,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "監視カメラ",
+      "axis": 5,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "省エネ",
+      "axis": 14,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "研究",
+      "axis": 15,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "研究費削減",
+      "axis": 15,
+      "delta": -200,
+      "priority": 10
+    },
+    {
+      "keyword": "研究開発",
+      "axis": 15,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "祭り",
+      "axis": 10,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "福祉",
+      "axis": 6,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "移民",
+      "axis": 8,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "移民制限",
+      "axis": 8,
+      "delta": -250,
+      "priority": 10
+    },
+    {
+      "keyword": "税",
+      "axis": 0,
+      "delta": 50,
+      "priority": 0
+    },
+    {
+      "keyword": "給付削減",
+      "axis": 13,
+      "delta": -250,
+      "priority": 10
+    },
+    {
+      "keyword": "緑地",
+      "axis": 7,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "耐震",
+      "axis": 3,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "職業訓練",
+      "axis": 12,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "脱原発",
+      "axis": 14,
+      "delta": -200,
+      "priority": 10
+    },
+    {
+      "keyword": "自由貿易",
+      "axis": 11,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "融資",
+      "axis": 1,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "補助金",
+      "axis": 0,
+      "delta": -150,
+      "priority": 5
+    },
+    {
+      "keyword": "規制",
+      "axis": 9,
+      "delta": -150,
+      "priority": 0
+    },
+    {
+      "keyword": "規制緩和",
+      "axis": 9,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "観光",
+      "axis": 10,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "観光規制",
+      "axis": 10,
+      "delta": -150,
+      "priority": 10
+    },
+    {
+      "keyword": "解雇規制緩和",
+      "axis": 12,
+      "delta": -250,
+      "priority": 10
+    },
+    {
+      "keyword": "警察",
+      "axis": 5,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "警察予算削減",
+      "axis": 5,
+      "delta": -200,
+      "priority": 10
+    },
+    {
+      "keyword": "財政出動",
+      "axis": 0,
+      "delta": -250,
+      "priority": 10
+    },
+    {
+      "keyword": "輸入",
+      "axis": 11,
+      "delta": 100,
+      "priority": 5
+    },
+    {
+      "keyword": "輸出",
+      "axis": 11,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "通商",
+      "axis": 11,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "道路",
+      "axis": 4,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "金融引き締め",
+      "axis": 1,
+      "delta": -250,
+      "priority": 10
+    },
+    {
+      "keyword": "金融緩和",
+      "axis": 1,
+      "delta": 250,
+      "priority": 10
+    },
+    {
+      "keyword": "鉄道",
+      "axis": 4,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "開発規制",
+      "axis": 2,
+      "delta": -200,
+      "priority": 10
+    },
+    {
+      "keyword": "開発許可",
+      "axis": 2,
+      "delta": 200,
+      "priority": 10
+    },
+    {
+      "keyword": "関税",
+      "axis": 11,
+      "delta": -200,
+      "priority": 10
+    },
+    {
+      "keyword": "防災",
+      "axis": 3,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "防犯",
+      "axis": 5,
+      "delta": 150,
+      "priority": 5
+    },
+    {
+      "keyword": "雇用",
+      "axis": 12,
+      "delta": 150,
+      "priority": 5
+    }
+  ]
+}

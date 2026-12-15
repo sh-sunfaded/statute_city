@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>StatuteCity.Core</RootNamespace>
+    <AssemblyName>StatuteCity.Core</AssemblyName>
+    <Deterministic>true</Deterministic>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../data/balance.json" LogicalName="StatuteCity.Data.balance.json" />
+    <EmbeddedResource Include="../../data/keywords.json" LogicalName="StatuteCity.Data.keywords.json" />
+    <EmbeddedResource Include="../../data/endings.json" LogicalName="StatuteCity.Data.endings.json" />
+  </ItemGroup>
+</Project>

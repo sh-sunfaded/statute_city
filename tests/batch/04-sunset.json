@@ -1,0 +1,43 @@
+{
+  "name": "sunset",
+  "description": "④サンセット: [期限:2]の条文は3ターン目に失効する。範囲外の期限はクリップされる ([期限:1]→2)",
+  "seed": 4,
+  "turns": [
+    [
+      "[期限:2]観光税を導入する",
+      "[期限:無期限]年金を増額する"
+    ],
+    [
+      "道路を補修する",
+      "[期限:1]緑地を増やす"
+    ],
+    [
+      "博物館を建てる"
+    ],
+    [
+      "祭りを支援する"
+    ]
+  ],
+  "expect": {
+    "turn": 5,
+    "runEnded": false,
+    "statutes": {
+      "s1-1": {
+        "isValid": false,
+        "invalidReason": 1,
+        "invalidatedTurn": 3,
+        "expiresTurn": 3
+      },
+      "s1-2": {
+        "isValid": true
+      },
+      "s2-2": {
+        "isValid": false,
+        "invalidReason": 1,
+        "invalidatedTurn": 4,
+        "sunsetTurns": 2
+      }
+    },
+    "stateHash": "a54fe25edfdc0353a1c03f31ad7b057373e4e6c026fab9b7e5eebc2069b410cf"
+  }
+}

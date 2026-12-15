@@ -1,0 +1,49 @@
+{
+  "name": "hierarchy",
+  "description": "③階層上書き: 同一軸では上位条文が下位を無効化する (ターン内は最上位のみ、ターン間は上位が既存の下位を無効化し、下位の新条文は無効化される)",
+  "seed": 3,
+  "turns": [
+    [
+      "[階層:1]警察を増員する",
+      "[階層:3]監視カメラを全街路に設置する"
+    ],
+    [
+      "[階層:2]防犯パトロールを強化する"
+    ],
+    [
+      "[階層:3]刑罰を重くする",
+      "[階層:1]再開発を進める"
+    ],
+    [
+      "[階層:2]開発規制を導入する"
+    ]
+  ],
+  "expect": {
+    "turn": 5,
+    "runEnded": false,
+    "statutes": {
+      "s1-1": {
+        "isValid": false,
+        "invalidReason": 2
+      },
+      "s1-2": {
+        "isValid": true
+      },
+      "s2-1": {
+        "isValid": false,
+        "invalidReason": 2
+      },
+      "s3-1": {
+        "isValid": true
+      },
+      "s3-2": {
+        "isValid": false,
+        "invalidReason": 2
+      },
+      "s4-1": {
+        "isValid": true
+      }
+    },
+    "stateHash": "21cfca595d3d1246d704c3bba141660fdaeeef13bb54346163097fa4c5d63c4d"
+  }
+}
