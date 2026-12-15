@@ -19,3 +19,4 @@ unity/StatuteCity/obj/
 unity/StatuteCity/*.csproj
 unity/StatuteCity/*.sln
 unity/StatuteCity/.utmp/
+dist/
