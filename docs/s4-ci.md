@@ -13,7 +13,7 @@
 
 | ジョブ | 実行場所 | 内容 |
 |---|---|---|
-| `core` | GitHub ホスト (`ubuntu-latest`) | `dotnet test` (182 件) |
+| `core` | セルフホスト `[self-hosted, linux]` | `dotnet test` (182 件) |
 | `unity-linux` | セルフホスト `[self-hosted, linux, unity]` | `run-checks.sh linux` (Mono) |
 | `unity-linux-il2cpp` | セルフホスト `[self-hosted, linux, unity]` | `run-checks.sh linux-il2cpp` (Android と同じバックエンド) |
 | `unity-windows` | セルフホスト `[self-hosted, windows, unity]` | `run-checks.sh windows` |
@@ -33,7 +33,7 @@ Unity の3ジョブは `core` が通ってから動く。成果物 (`batch-repor
 ## ランナーの準備 (セルフホスト)
 
 1. ランナーを登録する (Settings → Actions → Runners → New self-hosted runner)。ラベルは `unity` と OS (`linux` / `windows`) を付ける。
-2. ランナーのマシンに次を入れる: .NET SDK 8 (なければ `actions/setup-dotnet` が取得する)、Unity 6.3 LTS (Linux Build Support の IL2CPP と Windows Build Support (Mono) のモジュールを含める)、`git`、bash (Windows は Git Bash)。
+2. ランナーのマシンに次を入れる (`core` ジョブも同じランナーで動く): .NET SDK 8 (なければ `actions/setup-dotnet` が取得する)、Unity 6.3 LTS (Linux Build Support の IL2CPP と Windows Build Support (Mono) のモジュールを含める)、`git`、bash (Windows は Git Bash)。
 3. Unity のライセンスを、ランナーを動かすユーザーで有効化しておく (Unity Hub でサインインするか、`unity license activate`)。
 4. リポジトリの変数 (Settings → Secrets and variables → Actions → Variables) に Unity の実行ファイルのパスを入れる:
    - `UNITY_LINUX_PATH` 例 `/home/<user>/Unity/Hub/Editor/6000.3.28f1/Editor/Unity`
@@ -64,7 +64,7 @@ UNITY=... UNITY_WRAPPER="$FHS" PLAYER_WRAPPER=wine scripts/ci/run-checks.sh wind
 
 - `run-checks.sh` を手元 (Unity 6000.3.28f1) で3ターゲットとも実行し、全緑 (Linux Mono、Linux IL2CPP、Windows は wine 上)。レポートとスクショ (Windows は wine のパスのため取り出せず) が `out/<target>/` に出る。
 - 失敗側: 存在しない Unity を指すと終了コード 1、使い方の誤りは 2。
-- `core` ジョブは GitHub ホストで動く。
+- GitHub ホストランナー (`ubuntu-latest`) は、2026-12-15 に「アカウントの支払い失敗または利用上限」でジョブが開始されなかった (ワークフローの不具合ではない)。このため `core` も含めてすべてセルフホストにした。
 
 ## 未確認のこと
 

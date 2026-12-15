@@ -1,7 +1,7 @@
 name: ci
 
-# Unit tests run on a GitHub-hosted runner. The Unity jobs need a self-hosted runner that has Unity 6.3 installed and
-# activated (see docs/s4-ci.md for the setup and the labels).
+# Every job runs on a self-hosted runner (GitHub-hosted runners were refused with a billing error when this was set up).
+# The Unity jobs need Unity 6.3 installed and activated on it (see docs/s4-ci.md for the setup and the labels).
 on:
   push:
     branches: [main]
@@ -15,7 +15,9 @@ concurrency:
 jobs:
   core:
     name: dotnet test
-    runs-on: ubuntu-latest
+    # Never run code from a fork on the self-hosted machine.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
