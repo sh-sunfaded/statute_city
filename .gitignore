@@ -20,3 +20,4 @@ unity/StatuteCity/*.csproj
 unity/StatuteCity/*.sln
 unity/StatuteCity/.utmp/
 dist/
+.idea/
