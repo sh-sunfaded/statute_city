@@ -8,7 +8,7 @@
 |---|---|---|
 | S1 決定論コア | 完了 | `dotnet test` 全緑、仕様書§13の各ケース、別プロセス再実行のハッシュ一致 |
 | S2 検査ブリッジ | 完了 (Unity 6000.3.28f1 のLinuxで確認、2026-12-15) | .NETヘッドレスホストに加え、エディタ再生中のブリッジとビルドしたプレイヤー (`-batchmode`) の両方でバッチ6本が全緑、ハッシュは下表と一致、⑥は2プロセスで一致。スクショは3ゾーン・16本のバー・状態表示を目視で確認。詳細は `docs/s2-bridge.md` |
-| S3 SLM薄層 | 境界とモック (2026-12-15) + **W2 §2 の Gemini プロバイダ (2026-12-17)**。実 API は未呼び出し (キーなし) | `StatuteCity.Slm` (検査・フォールバック・応答ログ・テンプレート実装)、ブリッジの `/narrate` `/interpret` `/slmlog`、`BatchCheck --with-slm`。SLM ありでもバッチが全緑でハッシュ不変。W2 §2: `GeminiSlmProvider` / `data/slm-prompts.json` / 429 バックオフ / Unity の `UnityWebRequestTransport` と `PlayerPrefs` の鍵 、設定画面 (キー入力)・描写表示・オフライン時のトースト (`SlmPanel`、画面は人の目での確認が未実施) (テスト 342 件)。詳細は `docs/s3-slm.md` |
+| S3 SLM薄層 | 境界とモック (2026-12-15) + **W2 §2 の Gemini プロバイダ (2026-12-17)**。実 API は未呼び出し (キーなし) | `StatuteCity.Slm` (検査・フォールバック・応答ログ・テンプレート実装)、ブリッジの `/narrate` `/interpret` `/slmlog`、`BatchCheck --with-slm`。SLM ありでもバッチが全緑でハッシュ不変。W2 §2: `GeminiSlmProvider` / `data/slm-prompts.json` / 429 バックオフ / Unity の `UnityWebRequestTransport` と `PlayerPrefs` の鍵 、設定画面 (キー入力)・描写表示・オフライン時のトースト (`SlmPanel`。Android 実機で確認済み、指摘なし。実 API でのモデル描写とトーストの実表示は未確認) (テスト 342 件)。詳細は `docs/s3-slm.md` |
 | S4 CI | ワークフローとスクリプトまで完了 (2026-12-15)。**GitHub Actions 上での Unity ジョブは未実行** (セルフホストランナーが未登録) | `.github/workflows/ci.yml`、`scripts/ci/run-checks.sh` (手元で Linux Mono / IL2CPP / Windows(wine) とも全緑)。詳細は `docs/s4-ci.md` |
 | S5 Android配信 | 完了 (2026-12-15)。Release は**下書き**で未公開、署名は debug キー | 0.1.0 の AAB・`.apks`・APK・実機のバッチ検査レポート・起動確認ログ・チェックサムを下書き Release (v0.1.0、プレリリース) に添付。実機 (motorola edge 40 neo) で AAB から入れて起動を確認。詳細は `docs/s5-android.md` |
 
@@ -81,7 +81,7 @@ dotnet test                      # 138件すべて緑になることを確認
 - W2 決定論コア (仕様書 §3〜§6): 実装済み。残りは、W2 のコアを Unity の各ターゲット (Linux / Windows / Android) に同期 (`sync-unity-plugins.sh`) して、バッチ8本のハッシュが .NET と一致することの再確認。**下書き Release (v0.1.0) の添付物は W1 のコアで作ったもの**で、W2 のコアとはハッシュが違う。公開するなら作り直す。
 - W2仕様書 §2 (Gemini API の SLM 実装、検査ケース 17〜20)・§9 (スクショの見た目) は未着手。§11 の Gemini 4件のうち、描写201文字・`<` を含む・軸99のヒントのフォールバックは既存の SLM テストで覆っているが、「軸99 → `{"axis":-1,"direction":"none"}`」はテンプレートの答えへの差し替えになっていて仕様と違う。429のバックオフは `GeminiSlmProvider` がないので未実装。
 
-- S3 SLM薄層 (残り): Gemini の実 API 呼び出しの確認 (キーが必要)、設定画面とトーストの見た目・操作の確認 (Android のソフトキーボードと日本語フォント)、実機での応答時間 (3〜6秒)・メモリ・発熱の計測、描写の画面表示。境界とモックは完了済みで、`ISlmProvider` を実装して `BridgeOptions.SlmProvider` に渡せば差し込める (`docs/s3-slm.md`)。12/22 の判断では、計測が基準を下回ればモックのまま出す。
+- S3 SLM薄層 (残り): Gemini の実 API 呼び出しの確認 (キーが必要)、実 API でのモデル描写・機内モードでのトーストの実表示の確認、実機での応答時間 (3〜6秒)・メモリ・発熱の計測、描写の画面表示。境界とモックは完了済みで、`ISlmProvider` を実装して `BridgeOptions.SlmProvider` に渡せば差し込める (`docs/s3-slm.md`)。12/22 の判断では、計測が基準を下回ればモックのまま出す。
 - S4 CI (残り): セルフホストランナーを登録し (`docs/s4-ci.md` の準備手順)、リポジトリ変数 `UNITY_LINUX_PATH` / `UNITY_WINDOWS_PATH` を設定して、`main` への push で全ジョブが緑になることを確かめる。ワークフローとスクリプトは完成済み。
 - S5 Android (残り): 下書き Release (v0.1.0) の内容を確認して公開する。Google Play に出すなら、リリース keystore を作って Secrets (`ANDROID_KEYSTORE_BASE64` ほか) に入れ、アプリ ID (`com.DefaultCompany.StatuteCity`) を決め直す。`release.yml` はセルフホストランナー (`android` ラベルで端末つき) の登録後に初めて動かせる。
 
