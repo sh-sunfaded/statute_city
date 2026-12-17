@@ -12,18 +12,20 @@
 | S4 CI | ワークフローとスクリプトまで完了 (2026-12-15)。**GitHub Actions 上での Unity ジョブは未実行** (セルフホストランナーが未登録) | `.github/workflows/ci.yml`、`scripts/ci/run-checks.sh` (手元で Linux Mono / IL2CPP / Windows(wine) とも全緑)。詳細は `docs/s4-ci.md` |
 | S5 Android配信 | 完了 (2026-12-15)。Release は**下書き**で未公開、署名は debug キー | 0.1.0 の AAB・`.apks`・APK・実機のバッチ検査レポート・起動確認ログ・チェックサムを下書き Release (v0.1.0、プレリリース) に添付。実機 (motorola edge 40 neo) で AAB から入れて起動を確認。詳細は `docs/s5-android.md` |
 
-- `main` の最新は S2 のコミット `2f46d4a`。作業ブランチ `claude/fervent-dijkstra-ctdnif` も同じ内容。
-- `dotnet test` は138件。40回連続で実行して失敗0。
-- バッチ6本の期待ハッシュ (`tests/batch/*.json` の `stateHash`):
+- `dotnet test` は W2 のコア実装後に 277 件 (S1〜S5 完了時点は 182 件)。| W2 決定論コア (W2仕様書 v2.0 §3〜§6) | 完了 (2026-12-17)。**Unity 上での再確認は未実施** | 歪み2種、メタ属性5種、エンディング座標12+隠し4、脱法閾値の確定 (15/4 を維持)。`dotnet test` 277件全緑、バッチ8本 (別プロセス一致を含む) 全緑。仕様の読みを決めた点は `docs/w2-core.md` |
+
+- バッチ8本の期待ハッシュ (`tests/batch/*.json` の `stateHash`。W2 のコア変更後の値。W1 時点の6本の値は git の履歴にある):
 
 | シナリオ | stateHash |
 |---|---|
-| 01-normal | `83effd8eb5a736399901e879470cd9f2d2be31a1f93765d7679e8a9dc6741d8e` |
-| 02-loophole | `02997f89879ea4a625e2258ef0efa510467a55170804355cf25b64f9759171f7` |
-| 03-hierarchy | `21cfca595d3d1246d704c3bba141660fdaeeef13bb54346163097fa4c5d63c4d` |
-| 04-sunset | `a54fe25edfdc0353a1c03f31ad7b057373e4e6c026fab9b7e5eebc2069b410cf` |
-| 05-ending | `b7a0a49bf205d87e8d4e1bc98d6440a204bddd3ed7a32e3db57f62abf9a8abf0` |
-| 06-reproducible | `3a22e35d07106d2e8b82aa4f9a718fb6551b5cb4739d87f5203a43dbdc44ac37` |
+| 01-normal | `4b81fdab7b77a2488aad876bf62886204001b3191d5383f57d53051f88a8b4f2` |
+| 02-loophole | `439080a2d3e8d147591af4a13c94ce131d0a9bac2a408b20e7592e6abf622e42` |
+| 03-hierarchy | `ff3b6013d6cd22b7323dedbc0c6b42e929ecbb1f6c7c6a20e98f8b1c8c830d6f` |
+| 04-sunset | `1d3c2d9baa9467798ecdb85c56e0c8925c54c9611a3d73a316fa4269016666b7` |
+| 05-ending | `cfddf2e18d1a574bd6be045b15efcc5cef926f9b63952c69130b61ac0b0b5050` |
+| 06-reproducible | `10fbd22f885c84918b49fb82bf30a1e062a2600cab76cdbd65a843ab522c8f61` |
+| 07-rule-distortion | `88c843b20333323c2aaf0ed62c3b81adc70f74e34de84fe575e0414f91b4a0c7` |
+| 08-economic-distortion | `11730130792006a9800750108801e96965a257d61fbd6de40bed4cfc90418772` |
 
 ## 2. ローカル環境の準備
 
@@ -71,10 +73,13 @@ dotnet test                      # 138件すべて緑になることを確認
 
 ### 3.2 W1中の実測 (設計書§7、duet L3/L5)
 
-- 脱法閾値15の確定: 模擬プレイで run 長の分布を測り、`data/balance.json` の `lawLimit`/`lawRearm` を決める。値を変えると `tests/batch/02-loophole.json` などの期待値が変わるので、意図した変化であることを確かめてから `stateHash` を再計算する (手順は `tests/batch/README.md`)。
+- 脱法閾値15の確定: **完了 (2026-12-17)**。模擬プレイ (シード100×4パターン) で `lawLimit=15` / `lawRearm=4` を確定した。結果と感度分析は `docs/w2-core.md` のステップ4。
 - SLM 0.5B q4 のテスト機 (motorola edge 40 neo) での計測: 初回トークンまでの時間、生成速度、メモリ、連続実行時の発熱。12/22 の S3 モック判断に使う。
 
 ### 3.3 W2
+
+- W2 決定論コア (仕様書 §3〜§6): 実装済み。残りは、W2 のコアを Unity の各ターゲット (Linux / Windows / Android) に同期 (`sync-unity-plugins.sh`) して、バッチ8本のハッシュが .NET と一致することの再確認。**下書き Release (v0.1.0) の添付物は W1 のコアで作ったもの**で、W2 のコアとはハッシュが違う。公開するなら作り直す。
+- W2仕様書 §2 (Gemini API の SLM 実装、検査ケース 17〜20)・§9 (スクショの見た目) は未着手。§11 の Gemini 4件のうち、描写201文字・`<` を含む・軸99のヒントのフォールバックは既存の SLM テストで覆っているが、「軸99 → `{"axis":-1,"direction":"none"}`」はテンプレートの答えへの差し替えになっていて仕様と違う。429のバックオフは `GeminiSlmProvider` がないので未実装。
 
 - S3 SLM薄層 (残り): 実モデル (0.5B q4) の組み込みと、実機での応答時間 (3〜6秒)・メモリ・発熱の計測、描写の画面表示。境界とモックは完了済みで、`ISlmProvider` を実装して `BridgeOptions.SlmProvider` に渡せば差し込める (`docs/s3-slm.md`)。12/22 の判断では、計測が基準を下回ればモックのまま出す。
 - S4 CI (残り): セルフホストランナーを登録し (`docs/s4-ci.md` の準備手順)、リポジトリ変数 `UNITY_LINUX_PATH` / `UNITY_WINDOWS_PATH` を設定して、`main` への push で全ジョブが緑になることを確かめる。ワークフローとスクリプトは完成済み。
@@ -98,6 +103,7 @@ dotnet test                      # 138件すべて緑になることを確認
 | `scripts/sync-unity-plugins.sh` | Core/Bridge DLL を Unity へコピー |
 | `docs/s1-implementation-notes.md` | S1で仕様を解釈・追加した14項目 |
 | `docs/s2-bridge.md` | ブリッジのAPI、ステータスコード、スレッド、実行方法 |
+| `docs/w2-core.md` | W2仕様書 v2.0 §3〜§6 のコア実装で、仕様の読みを決めた点と結果 |
 
 ## 5. 守ること
 
@@ -132,3 +138,5 @@ S1/S2 で仕様にない点をこちらで決めたもの。正本 canvas と照
 16. (2026-12-15 追記) S3 は「境界とモック」を先に作る方針 (A) で進めた。SLM の答えは助言に限り、ゲーム状態に適用しない (適用するとリプレイに応答ログが必須になるため)。描写は 1〜200 文字・制御文字と `<` `>` なし、解釈ヒントは `{"axis":-1〜15,"direction":"up|down|none"}` のみ許可し、外れたらテンプレートの答えに差し替える。タイムアウトは 6 秒。実モデルは手元に 0.5B の GGUF がなく未組み込み (`~/aozora-slm` は約 400 万パラメータの文字単位モデルで重みなし)。`StatuteCity.Slm.dll` も `sync-unity-plugins.sh` でコピーする。
 17. (2026-12-15 追記) S4 は、手順を `scripts/ci/run-checks.sh` に集約し、ワークフローはそれを呼ぶだけにした (手元と CI で同じ手順になる)。全ジョブをセルフホストにした (GitHub ホストランナーは 2026-12-15 に課金エラー「アカウントの支払い失敗または利用上限」でジョブが開始されなかったため。アカウントの Billing の確認が必要)。バッチ検査は `--with-slm --require-screenshot` で流す。fork 由来の PR では Unity ジョブを動かさない。ランナーはこちらでは登録していない (常駐してワークフローのコードを実行するため、登録はユーザーの判断)。
 18. (2026-12-15 追記) S5: 成果物は debug キーで署名したテスター配布用。リリース版 (非 Development) にはブリッジがなく、モバイルでは `-bridge` を渡しても Development Build 以外では起動しない (設計書 §6 の `-bridge` による起動はデスクトップだけの扱いに変更)。このため実機のバッチ検査レポートは、同じコミットの Development APK で取る。リリース版にも INTERNET 権限が付いている (ブリッジのコードがソケットを使うため Unity の自動判定で付く)。GitHub Release は下書きで作ってあり、公開はしていない。`gh release create` は短縮ハッシュを `--target` に受け付けない (完全な SHA が要る)。
+19. (2026-12-17 追記) W2仕様書 v2.0 §3〜§6 のコアを実装した。仕様の曖昧な所は `docs/w2-core.md` に決めたことを書いてある。要点: (a) ルール歪みは代表軸 (|w|最大) で全ゾーンの解釈厳格度を動かし、経済歪みは地図歪みと同じゾーンごとの軸を使う。仕様書の「指標 +300」は変化率として実装した。(b) 遵守コストは「制定ターンに有効だった条文だけ、そのターンに1回」。(c) キャプチャ軸の減衰率 1080 は1000を超えるので、重みは減衰せず毎ターン8%増える。仕様書の説明 (「早くも消える」) と逆なので**仕様書側の確認が必要**。(d) 「E12 と w=全0 の run は E12」は参照点の最近傍判定として実装した。T=20 まで条件を満たした w=全0 の run は H101 が優先される。(e) 脱法閾値は 15/4 を維持。
+20. (同上) W2 の変更で、バッチの `stateHash` を3回再計算した (ゾーンの `strictness`、メタ状態の追加)。ハッシュ以外の期待値が変わったのは `05-ending.json` の `endingId` (5 → 4) だけで、これは参照点の座標を仕様書の値に差し替えた結果。`08-economic-distortion.json` の `indicators` は遵守コスト分だけ減った。
