@@ -26,7 +26,7 @@
     "captureThreshold": 5,
     "captureRelease": 2,
     "captureDeltaMul": 1500,
-    "captureDecay": 1080,
+    "captureDecay": 750,
     "omnibusTurn": 10,
     "omnibusMinValid": 8,
     "omnibusCostMul": 700,

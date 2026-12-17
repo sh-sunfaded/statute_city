@@ -44,7 +44,7 @@ namespace StatuteCity.Core
         public int CaptureThreshold;        // valid statutes on one axis that fix the axis
         public int CaptureRelease;          // fewer valid statutes than this release a fixed axis
         public int CaptureDeltaMul;         // delta multiplier on a fixed axis (1.5)
-        public int CaptureDecay;            // decay factor on a fixed axis (1080); the normal one is Constants.Gamma
+        public int CaptureDecay;            // decay factor on a fixed axis (750); the normal one is Constants.Gamma
         public int OmnibusTurn;             // the codification event is judged once, when this turn is processed
         public int OmnibusMinValid;         // valid statutes needed for it to fire
         public int OmnibusCostMul;          // compliance cost multiplier afterwards (0.7)

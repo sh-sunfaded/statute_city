@@ -259,7 +259,7 @@ namespace StatuteCity.Core.Tests
         }
 
         [Fact]
-        public void CapturedAxisMultipliesDeltaBy1_5AndDecaysBy1080()
+        public void CapturedAxisMultipliesDeltaBy1_5AndDecaysBy750()
         {
             var e = CaptureEngine();
             var s = e.Reset(5);
@@ -268,7 +268,7 @@ namespace StatuteCity.Core.Tests
             int before = s.W[3];
             var r = Submit(e, s, "強化する");
             Assert.Equal(150, r.DeltaAxis[3]);                         // 100 * 3 / 2
-            Assert.Equal(before * 1080 / 1000 + 150, s.W[3]);          // decay factor 1080, then +150
+            Assert.Equal(before * 750 / 1000 + 150, s.W[3]);           // decay factor 750, then +150
         }
 
         [Fact]
@@ -279,7 +279,7 @@ namespace StatuteCity.Core.Tests
             for (int t = 1; t <= 5; t++) Submit(e, s, "強化する");
             int before = s.W[3];
             Submit(e, s, Filler(1));
-            Assert.Equal(Math.Min(1000, before * 1080 / 1000), s.W[3]);
+            Assert.Equal(before * 750 / 1000, s.W[3]);
         }
 
         [Fact]
