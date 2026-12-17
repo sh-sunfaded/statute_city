@@ -1,7 +1,9 @@
 {
     "name": "StatuteCity.Editor",
     "rootNamespace": "StatuteCity.EditorTools",
-    "references": [],
+    "references": [
+        "Unity.TextMeshPro"
+    ],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

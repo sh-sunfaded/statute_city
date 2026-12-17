@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds a player and runs the batch check against it. The same script runs in CI and on a developer machine.
-#   scripts/ci/run-checks.sh <linux | linux-il2cpp | windows>
+#   scripts/ci/run-checks.sh <linux | linux-release | linux-il2cpp | windows>
+# linux-release is a non-development player (checks that the uGUI desk is drawn in a release build, UI spec §9).
 # Required env:
 #   UNITY            path of the Unity editor executable (6000.3.x)
 # Optional env:
@@ -15,9 +16,10 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 target="${1:-}"
 case "$target" in
   linux)        method=BuildLinux;       player="unity/StatuteCity/Build/Linux/StatuteCity.x86_64" ;;
+  linux-release) method=BuildLinuxRelease; player="unity/StatuteCity/Build/LinuxRelease/StatuteCity.x86_64" ;;
   linux-il2cpp) method=BuildLinuxIl2cpp; player="unity/StatuteCity/Build/LinuxIl2cpp/StatuteCity.x86_64" ;;
   windows)      method=BuildWindows;     player="unity/StatuteCity/Build/Windows/StatuteCity.exe" ;;
-  *) echo "usage: $0 <linux|linux-il2cpp|windows>" >&2; exit 2 ;;
+  *) echo "usage: $0 <linux|linux-release|linux-il2cpp|windows>" >&2; exit 2 ;;
 esac
 : "${UNITY:?set UNITY to the Unity editor executable}"
 out="${OUT_DIR:-$root/out/$target}"

@@ -72,6 +72,29 @@ jobs:
           path: out/linux-il2cpp/
           if-no-files-found: warn
 
+  unity-linux-release:
+    name: Unity Linux (release)
+    needs: core
+    # Never run code from a fork on the self-hosted machine.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, unity]
+    timeout-minutes: 60
+    env:
+      UNITY: ${{ vars.UNITY_LINUX_PATH }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: scripts/ci/run-checks.sh linux-release
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: batch-report-linux-release
+          path: out/linux-release/
+          if-no-files-found: warn
+
   unity-windows:
     name: Unity Windows
     needs: core
