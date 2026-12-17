@@ -489,5 +489,80 @@ namespace StatuteCity.Core.Tests
             await svc.RunAsync(SlmPrompts.ForInterpretation("増税する"));
             Assert.Equal(before, StateSerializer.Hash(s));
         }
+
+        // ---- runtime key changes and the outcome event (settings screen, toast) ----
+
+        [Fact]
+        public async Task WithoutAKeyTheTemplateAnswersAsPrimaryAndTheModelIsNotCalled()
+        {
+            var t = new FakeTransport();
+            string key = "";
+            var svc = Service(new SwitchableGeminiProvider(() => key, t, Templates(), new TemplateSlmProvider(DefaultEngine())));
+            var o = (await svc.RunAsync(NarrateRequest())).Value;
+            Assert.Equal(SlmSources.Primary, o.Source);
+            Assert.Null(o.FallbackReason);
+            Assert.Contains("第2ターン", o.Text);
+            Assert.Equal(0, t.Calls);
+        }
+
+        [Fact]
+        public async Task ASavedKeyIsUsedFromTheNextRequestAndAClearedKeyStopsIt()
+        {
+            var t = new FakeTransport();
+            string key = "";
+            var p = new SwitchableGeminiProvider(() => key, t, Templates(), new TemplateSlmProvider(DefaultEngine()));
+            var svc = Service(p);
+            Assert.False(p.HasKey);
+
+            key = "  " + Key + "  ";
+            Assert.True(p.HasKey);
+            t.Replies.Enqueue(Ok("モデルの描写。"));
+            var withKey = (await svc.RunAsync(NarrateRequest())).Value;
+            Assert.Equal("モデルの描写。", withKey.Text);
+            Assert.Equal(1, t.Calls);
+            Assert.Equal(Key, t.Keys[0]);   // surrounding spaces are trimmed
+
+            key = null;
+            var cleared = (await svc.RunAsync(SlmPrompts.ForInterpretation("増税する"))).Value;
+            Assert.Equal(SlmSources.Primary, cleared.Source);
+            Assert.Equal(1, t.Calls);
+        }
+
+        [Fact]
+        public async Task AKeySourceThatThrowsMeansNoKey()
+        {
+            var t = new FakeTransport();
+            var p = new SwitchableGeminiProvider(() => throw new InvalidOperationException("x"), t, Templates(), new TemplateSlmProvider(DefaultEngine()));
+            var o = (await Service(p).RunAsync(NarrateRequest())).Value;
+            Assert.Equal(SlmSources.Primary, o.Source);
+            Assert.Equal(0, t.Calls);
+        }
+
+        [Fact]
+        public async Task EveryAnswerRaisesTheOutcomeEventWithItsSource()
+        {
+            var t = new FakeTransport();
+            t.Replies.Enqueue(Ok("モデルの描写。"));
+            t.Replies.Enqueue(Status(500));
+            var seen = new List<SlmOutcome>();
+            var svc = Service(Provider(t));
+            svc.OutcomeProduced += o => { lock (seen) seen.Add(o); };
+            await svc.RunAsync(NarrateRequest());
+            await svc.RunAsync(NarrateRequest());
+            Assert.Equal(2, seen.Count);
+            Assert.Equal(SlmSources.Primary, seen[0].Source);
+            Assert.Equal(SlmSources.Fallback, seen[1].Source);
+            Assert.Equal(SlmFallbackReasons.Error, seen[1].FallbackReason);
+        }
+
+        [Fact]
+        public async Task AThrowingEventHandlerDoesNotBreakTheService()
+        {
+            var svc = Service(new TemplateSlmProvider(DefaultEngine()));
+            svc.OutcomeProduced += o => throw new InvalidOperationException("ui bug");
+            var r = await svc.RunAsync(NarrateRequest());
+            Assert.True(r.IsOk);
+            Assert.Equal(1, svc.Log.Entries().Count);
+        }
     }
 }

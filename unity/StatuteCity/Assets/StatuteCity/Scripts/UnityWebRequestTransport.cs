@@ -67,15 +67,37 @@ namespace StatuteCity.Game
     {
         public const string PrefsKey = "slm.api_key";
 
-        public static string Get()
+        private static volatile string _current = "";
+
+        /// <summary>
+        /// The key as last loaded or saved. Safe from any thread: PlayerPrefs may only be touched on the main thread, but
+        /// the SLM provider reads the key on a worker thread, so it reads this copy.
+        /// </summary>
+        public static string Current
         {
-            return PlayerPrefs.GetString(PrefsKey, "");
+            get { return _current; }
         }
 
+        /// <summary>Reads PlayerPrefs (main thread only) and refreshes Current.</summary>
+        public static string Get()
+        {
+            _current = PlayerPrefs.GetString(PrefsKey, "");
+            return _current;
+        }
+
+        /// <summary>Saves (or, when empty, deletes) the key. Main thread only.</summary>
         public static void Set(string key)
         {
-            if (string.IsNullOrWhiteSpace(key)) PlayerPrefs.DeleteKey(PrefsKey);
-            else PlayerPrefs.SetString(PrefsKey, key.Trim());
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                PlayerPrefs.DeleteKey(PrefsKey);
+                _current = "";
+            }
+            else
+            {
+                _current = key.Trim();
+                PlayerPrefs.SetString(PrefsKey, _current);
+            }
             PlayerPrefs.Save();
         }
     }

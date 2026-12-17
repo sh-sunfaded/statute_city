@@ -20,6 +20,12 @@ namespace StatuteCity.Slm
 
         public SlmLog Log { get; }
 
+        /// <summary>
+        /// Raised after every answer, from whatever thread finished the request (not the game thread). The UI uses it to show
+        /// the narration and the "offline, template text" notice. A handler that throws is ignored.
+        /// </summary>
+        public event Action<SlmOutcome> OutcomeProduced;
+
         public SlmService(ISlmProvider primary, ISlmProvider fallback, int timeoutMs = DefaultTimeoutMs, SlmLog log = null)
         {
             _primary = primary;
@@ -90,6 +96,12 @@ namespace StatuteCity.Slm
                 ElapsedMs = sw.ElapsedMilliseconds,
             };
             Log.Add(new SlmLogEntry { Key = outcome.Key, Kind = outcome.Kind, Text = outcome.Text, Source = outcome.Source });
+            Action<SlmOutcome> handler = OutcomeProduced;
+            if (handler != null)
+            {
+                try { handler(outcome); }
+                catch (Exception) { }
+            }
             return Result<SlmOutcome>.Ok(outcome);
         }
     }

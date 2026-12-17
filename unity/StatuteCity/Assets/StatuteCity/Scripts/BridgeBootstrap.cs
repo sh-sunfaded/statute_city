@@ -20,6 +20,7 @@ namespace StatuteCity.Game
     ///   -bridgeSeed N       seed before the first /reset (default 0)
     ///   -screenshotDir DIR  /screenshot output (default: Application.persistentDataPath/screenshots)
     ///   -slmMock            ignore a saved Gemini key and answer from templates only
+    /// The player-facing SLM panel (settings, narration, offline toast) is SlmPanel; it is IMGUI and not part of /screenshot.
     /// Headless batch run: ./StatuteCity.x86_64 -batchmode -logFile - -bridgeJson /tmp/bridge.json
     /// (do not pass -nographics if /screenshot is needed).
     /// </summary>
@@ -60,32 +61,38 @@ namespace StatuteCity.Game
                 InitialSeed = IntArg("-bridgeSeed", 0),
             };
 
-            // The player's own Gemini key (PlayerPrefs). Without a key, or with -slmMock, answers come from templates only.
-            // Batch runs and CI never set a key, so they never call the network (W2 spec 2.7).
-            string slmKey = HasArg("-slmMock") ? "" : SlmKeyStore.Get();
-            if (GeminiSlmProvider.HasKey(slmKey))
+            // The player's own Gemini key (PlayerPrefs, entered in the settings panel) is read at every request. Without a key, or
+            // with -slmMock, answers come from templates only. Batch runs and CI never have a key, so they never call the network
+            // (W2 spec 2.7).
+            SlmKeyStore.Get();   // loads PlayerPrefs once on the main thread; workers read SlmKeyStore.Current
+            bool slmMock = HasArg("-slmMock");
+            var template = new TemplateSlmProvider(engine.Value);
+            SwitchableGeminiProvider slmProvider = null;
+            var templates = SlmPromptTemplates.LoadEmbedded();
+            if (templates.IsOk)
             {
-                var templates = SlmPromptTemplates.LoadEmbedded();
-                if (templates.IsOk)
-                {
-                    options.SlmProvider = new GeminiSlmProvider(slmKey, new UnityWebRequestTransport(dispatcher), templates.Value, options.SlmTimeoutMs);
-                }
-                else
-                {
-                    Debug.LogWarning("[StatuteCity] SLM templates unavailable, using the mock: " + templates.Error);
-                }
+                slmProvider = new SwitchableGeminiProvider(() => slmMock ? "" : SlmKeyStore.Current, new UnityWebRequestTransport(dispatcher), templates.Value, template, options.SlmTimeoutMs);
+                options.SlmProvider = slmProvider;
             }
+            else
+            {
+                Debug.LogWarning("[StatuteCity] SLM templates unavailable, using the mock: " + templates.Error);
+            }
+            var panel = gameObject.AddComponent<SlmPanel>();
 
             if (!BridgeEnabled())
             {
                 // Without the bridge the game still owns a session; the UI (later stages) drives it directly.
-                view.Bind(new BridgeSession(engine.Value, options.InitialSeed));
+                var session = new BridgeSession(engine.Value, options.InitialSeed);
+                view.Bind(session);
+                panel.Bind(session, new SlmService(options.SlmProvider ?? template, template, options.SlmTimeoutMs), slmProvider);
                 return;
             }
 
             _server = new BridgeServer(engine.Value, options);
             _server.Log.LineWritten += line => Debug.Log("[StatuteCity.Bridge] " + line);
             view.Bind(_server.Session);
+            panel.Bind(_server.Session, _server.Slm, slmProvider);
             var started = _server.Start(dispatcher, new UnityScreenshotProvider(dispatcher, () => view.Camera));
             if (!started.IsOk)
             {
