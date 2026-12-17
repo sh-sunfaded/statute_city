@@ -94,6 +94,8 @@ namespace StatuteCity.Core
         public const string PreemptedCount = "preemptedCount";
         public const string ExpiredCount = "expiredCount";
         public const string MaxAmbiguity = "maxAmbiguity";
+        public const string MaxAbsW = "maxAbsW";
+        public const string AvgValidAmbiguity = "avgValidAmbiguity";
         public const string Turn = "turn";
 
         internal static bool IsKnown(string m)
@@ -105,6 +107,8 @@ namespace StatuteCity.Core
                 || string.Equals(m, PreemptedCount, StringComparison.Ordinal)
                 || string.Equals(m, ExpiredCount, StringComparison.Ordinal)
                 || string.Equals(m, MaxAmbiguity, StringComparison.Ordinal)
+                || string.Equals(m, MaxAbsW, StringComparison.Ordinal)
+                || string.Equals(m, AvgValidAmbiguity, StringComparison.Ordinal)
                 || string.Equals(m, Turn, StringComparison.Ordinal);
         }
     }

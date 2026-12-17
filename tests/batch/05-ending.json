@@ -1,6 +1,6 @@
 {
   "name": "ending",
-  "description": "⑤エンディング分岐: 治安軸に集中して|w|>=800で終了し、最近傍の参照点「警察都市」(ID 5)に割り当てられる",
+  "description": "⑤エンディング分岐: 治安軸に集中して|w|>=800で終了し、最近傍の参照点「防災安全国家」(ID 4)に割り当てられる (W2仕様書 §5 の座標。治安軸+900への二乗距離は E04 が780000、バランス型 E12 が810000)",
   "seed": 5,
   "turns": [
     [
@@ -22,7 +22,7 @@
   "expect": {
     "turn": 5,
     "runEnded": true,
-    "endingId": 5,
+    "endingId": 4,
     "w": [
       0,
       0,
@@ -41,6 +41,6 @@
       0,
       0
     ],
-    "stateHash": "9092bfa79939a5f5bd707d21c1d5235562f0d4ec32d1c1cd506de6f46f6c60be"
+    "stateHash": "cfddf2e18d1a574bd6be045b15efcc5cef926f9b63952c69130b61ac0b0b5050"
   }
 }

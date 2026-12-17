@@ -37,7 +37,7 @@ namespace StatuteCity.Core.Tests
         public void NearestUsesSquaredEuclideanDistance()
         {
             var t = DefaultEngine().Data.Endings;
-            Assert.Equal(5, EndingJudge.Nearest(W(5, 900), t));    // 警察都市
+            Assert.Equal(4, EndingJudge.Nearest(W(5, 900), t));    // 防災安全国家 (780000) beats the balanced type (810000)
             Assert.Equal(12, EndingJudge.Nearest(W(12, 100), t));  // near the origin: balanced
             Assert.Equal(25, EndingJudge.SquaredDistance(W(0, 3), W(1, 4)));
         }
@@ -58,7 +58,7 @@ namespace StatuteCity.Core.Tests
             Assert.Equal(1, EndingJudge.Judge(s, t));
         }
 
-        // Reachability of the four default hidden endings through real statute sequences (spec 9, duet L2).
+        // Reachability of the four default hidden endings through real statute sequences (W2 spec 5.2).
 
         [Fact]
         public void HiddenLawParadiseIsReachable()
@@ -76,36 +76,38 @@ namespace StatuteCity.Core.Tests
         {
             var e = DefaultEngine();
             var s = e.Reset(12);
-            Submit(e, s, "減税する", "年金を増額する");
-            Submit(e, s, "減税する", "年金を増額する");
-            Submit(e, s, "財政出動を行う", "介護を拡充する");
+            Submit(e, s, new[] { "減税する" }.Concat(Fillers(0, 20)).ToArray());   // 21 valid: two loophole firings
+            Assert.Equal(2, s.LoopholeCount);
+            Submit(e, s, "減税する");
+            Submit(e, s, "減税する");
             Assert.False(s.RunEnded);
-            Submit(e, s, "減税する", "年金を増額する");
+            Submit(e, s, "減税する");
             Assert.True(s.RunEnded);
+            Assert.True(s.W[0] <= -600);
             Assert.Equal(102, s.EndingId);
         }
 
         [Fact]
-        public void HiddenLoopholeCityIsReachable()
+        public void HiddenSecurityOverWelfareIsReachable()
         {
             var e = DefaultEngine();
             var s = e.Reset(13);
-            Submit(e, s, new[] { "[曖昧:0.8]" + Filler(0) }.Concat(Fillers(1, 23)).ToArray());
-            Assert.Equal(3, s.LoopholeCount);
-            Submit(e, s, "監視カメラを設置する");
-            Submit(e, s, "監視カメラを設置する");
-            Submit(e, s, "監視カメラを設置する");
-            Submit(e, s, "監視カメラを設置する");
+            for (int t = 0; t < 3; t++) Submit(e, s, "監視カメラを設置する", "教育予算削減を決める");
+            Assert.False(s.RunEnded);
+            Submit(e, s, "監視カメラを設置する", "教育予算削減を決める");
             Assert.True(s.RunEnded);
+            Assert.True(s.W[5] >= 700 && s.W[6] <= -500);
             Assert.Equal(103, s.EndingId);
         }
 
         [Fact]
-        public void HiddenTechnopolisIsReachable()
+        public void HiddenOverRegulatedSocietyIsReachable()
         {
             var e = DefaultEngine();
             var s = e.Reset(14);
-            for (int i = 0; i < 4; i++) Submit(e, s, "研究開発を支援する", "再エネを推進する", "企業誘致を進める");
+            Submit(e, s, Enumerable.Range(0, 24).Select(i => "[曖昧:600]" + Filler(i)).ToArray());   // 24 valid: three loophole firings
+            Assert.Equal(3, s.LoopholeCount);
+            for (int t = 2; t <= 20; t++) Submit(e, s, "[曖昧:600]" + Filler(100 + t));
             Assert.True(s.RunEnded);
             Assert.Equal(104, s.EndingId);
         }

@@ -541,6 +541,26 @@ namespace StatuteCity.Core
             if (string.Equals(m, EndingMetrics.ValidCount, StringComparison.Ordinal)) return state.ValidStatuteCount();
             if (string.Equals(m, EndingMetrics.StatuteCount, StringComparison.Ordinal)) return state.Statutes.Count;
             if (string.Equals(m, EndingMetrics.Turn, StringComparison.Ordinal)) return state.Turn;
+            if (string.Equals(m, EndingMetrics.MaxAbsW, StringComparison.Ordinal))
+            {
+                long maxW = 0;
+                for (int a = 0; a < state.W.Length; a++)
+                {
+                    if (FixedPoint.Abs(state.W[a]) > maxW) maxW = FixedPoint.Abs(state.W[a]);
+                }
+                return maxW;
+            }
+            if (string.Equals(m, EndingMetrics.AvgValidAmbiguity, StringComparison.Ordinal))
+            {
+                long sum = 0, n = 0;
+                for (int i = 0; i < state.Statutes.Count; i++)
+                {
+                    if (!state.Statutes[i].IsValid) continue;
+                    sum += state.Statutes[i].Ambiguity;
+                    n++;
+                }
+                return n == 0 ? 0 : sum / n;
+            }
             long count = 0, max = 0;
             for (int i = 0; i < state.Statutes.Count; i++)
             {

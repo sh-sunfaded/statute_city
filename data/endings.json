@@ -1,361 +1,40 @@
 {
-  "version": 1,
-  "comment": "Endings (S1 spec 9). Provisional W1 coordinates. 12 reference points (id 12 is the balanced type at the origin) and 4 hidden endings. Hidden endings are AND conditions checked in id order before the nearest-reference judgement; weight thresholds must stay below endThreshold. Metrics: w, loopholeCount, validCount, statuteCount, preemptedCount, expiredCount, maxAmbiguity, turn.",
+  "version": 2,
+  "comment": "Ending reference points E01-E12 and hidden endings H101-H104 (W2 spec 5). Coordinates are 16-dimensional fixed-point integers (SCALE=1000), axis order 0..15. Nearest reference by squared Euclidean distance, ties to the smaller id. Hidden endings are independent AND conditions and take priority over the references. Metrics: w (needs axis), maxAbsW, turn, loopholeCount, validCount, statuteCount, preemptedCount, expiredCount, maxAmbiguity, avgValidAmbiguity (integer mean over valid statutes, 0 when there are none). Ops: >= and <=. A strict bound x < N is written <= N-1.",
   "references": [
-    {
-      "id": 1,
-      "name": "産業都市",
-      "point": [
-        0,
-        0,
-        300,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        600,
-        0,
-        0,
-        0,
-        0,
-        400,
-        0
-      ]
-    },
-    {
-      "id": 2,
-      "name": "福祉国家",
-      "point": [
-        -300,
-        0,
-        0,
-        0,
-        0,
-        0,
-        600,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        600,
-        0,
-        0
-      ]
-    },
-    {
-      "id": 3,
-      "name": "緑の都市",
-      "point": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        600,
-        0,
-        0,
-        400,
-        0,
-        0,
-        0,
-        -300,
-        0
-      ]
-    },
-    {
-      "id": 4,
-      "name": "金融センター",
-      "point": [
-        0,
-        600,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        300,
-        0,
-        500,
-        0,
-        0,
-        0,
-        0
-      ]
-    },
-    {
-      "id": 5,
-      "name": "警察都市",
-      "point": [
-        0,
-        0,
-        0,
-        300,
-        0,
-        700,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ]
-    },
-    {
-      "id": 6,
-      "name": "学術都市",
-      "point": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        400,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        600
-      ]
-    },
-    {
-      "id": 7,
-      "name": "観光都市",
-      "point": [
-        0,
-        0,
-        0,
-        0,
-        400,
-        0,
-        0,
-        0,
-        0,
-        0,
-        600,
-        0,
-        0,
-        0,
-        0,
-        0
-      ]
-    },
-    {
-      "id": 8,
-      "name": "ベッドタウン",
-      "point": [
-        0,
-        0,
-        400,
-        0,
-        300,
-        0,
-        0,
-        0,
-        600,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ]
-    },
-    {
-      "id": 9,
-      "name": "交易港",
-      "point": [
-        0,
-        0,
-        0,
-        0,
-        400,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        600,
-        300,
-        0,
-        0,
-        0
-      ]
-    },
-    {
-      "id": 10,
-      "name": "労働者の街",
-      "point": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        -300,
-        0,
-        0,
-        600,
-        300,
-        0,
-        0
-      ]
-    },
-    {
-      "id": 11,
-      "name": "緊縮都市",
-      "point": [
-        600,
-        0,
-        0,
-        0,
-        0,
-        0,
-        -300,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        -400,
-        0,
-        0
-      ]
-    },
-    {
-      "id": 12,
-      "name": "均衡都市",
-      "point": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ]
-    }
+    { "id": 1, "name": "大きな政府", "point": [700, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 200, 300, 0, 0] },
+    { "id": 2, "name": "自由市場", "point": [-400, -500, 0, 0, 0, 0, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0] },
+    { "id": 3, "name": "都市開発推進", "point": [0, 0, 600, 0, 300, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0] },
+    { "id": 4, "name": "防災安全国家", "point": [0, 0, 0, 700, 0, 400, 0, 200, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { "id": 5, "name": "福祉国家", "point": [0, 0, 0, 0, 0, 0, 700, 0, 0, 0, 0, 0, 300, 400, 0, 0] },
+    { "id": 6, "name": "環境重視", "point": [0, 0, -300, 0, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 400, 0] },
+    { "id": 7, "name": "観光文化立国", "point": [0, 0, 0, 0, 0, 0, 0, 0, 0, 400, 700, 300, 0, 0, 0, 0] },
+    { "id": 8, "name": "貿易立国", "point": [0, 0, 0, 0, 0, 0, 0, 0, 0, 500, 0, 700, 0, 0, 200, 0] },
+    { "id": 9, "name": "住宅人口政策", "point": [0, 0, 300, 0, 0, 0, 200, 0, 700, 0, 0, 0, 0, 0, 0, 0] },
+    { "id": 10, "name": "科学技術立国", "point": [300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 300, 0, 0, 700] },
+    { "id": 11, "name": "エネルギー安全保障", "point": [0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0, 300, 0, 0, 700, 0] },
+    { "id": 12, "name": "バランス型", "point": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
   ],
   "hidden": [
-    {
-      "id": 101,
-      "name": "法の楽園",
-      "all": [
-        {
-          "metric": "turn",
-          "op": ">=",
-          "value": 20
-        },
-        {
-          "metric": "validCount",
-          "op": ">=",
-          "value": 12
-        },
-        {
-          "metric": "preemptedCount",
-          "op": "<=",
-          "value": 0
-        },
-        {
-          "metric": "loopholeCount",
-          "op": "<=",
-          "value": 0
-        },
-        {
-          "metric": "maxAmbiguity",
-          "op": "<=",
-          "value": 100
-        }
-      ]
-    },
-    {
-      "id": 102,
-      "name": "財政破綻",
-      "all": [
-        {
-          "metric": "w",
-          "axis": 0,
-          "op": "<=",
-          "value": -600
-        },
-        {
-          "metric": "w",
-          "axis": 13,
-          "op": ">=",
-          "value": 400
-        }
-      ]
-    },
-    {
-      "id": 103,
-      "name": "抜け穴の街",
-      "all": [
-        {
-          "metric": "loopholeCount",
-          "op": ">=",
-          "value": 3
-        },
-        {
-          "metric": "maxAmbiguity",
-          "op": ">=",
-          "value": 500
-        }
-      ]
-    },
-    {
-      "id": 104,
-      "name": "テクノポリス",
-      "all": [
-        {
-          "metric": "w",
-          "axis": 15,
-          "op": ">=",
-          "value": 600
-        },
-        {
-          "metric": "w",
-          "axis": 14,
-          "op": ">=",
-          "value": 500
-        },
-        {
-          "metric": "w",
-          "axis": 9,
-          "op": ">=",
-          "value": 400
-        }
-      ]
-    }
+    { "id": 101, "name": "法の楽園", "all": [
+      { "metric": "turn", "op": ">=", "value": 20 },
+      { "metric": "maxAbsW", "op": "<=", "value": 299 },
+      { "metric": "loopholeCount", "op": "<=", "value": 0 },
+      { "metric": "preemptedCount", "op": "<=", "value": 0 },
+      { "metric": "avgValidAmbiguity", "op": "<=", "value": 199 }
+    ] },
+    { "id": 102, "name": "財政破綻", "all": [
+      { "metric": "w", "axis": 0, "op": "<=", "value": -600 },
+      { "metric": "loopholeCount", "op": ">=", "value": 2 }
+    ] },
+    { "id": 103, "name": "治安優先の福祉後退", "all": [
+      { "metric": "w", "axis": 5, "op": ">=", "value": 700 },
+      { "metric": "w", "axis": 6, "op": "<=", "value": -500 }
+    ] },
+    { "id": 104, "name": "過剰規制社会", "all": [
+      { "metric": "validCount", "op": ">=", "value": 18 },
+      { "metric": "loopholeCount", "op": ">=", "value": 3 },
+      { "metric": "avgValidAmbiguity", "op": ">=", "value": 500 }
+    ] }
   ]
 }

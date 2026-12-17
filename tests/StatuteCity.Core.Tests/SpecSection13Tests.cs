@@ -97,8 +97,9 @@ namespace StatuteCity.Core.Tests
         {
             var e = DefaultEngine();
             var s = e.Reset(9);
-            for (int t = 1; t <= 20; t++) Submit(e, s, "[期限:2]" + Filler(t));
-            // All weights are zero: the balanced reference (id 12, origin) unless a hidden ending applies.
+            // Ambiguous statutes keep the "law paradise" hidden ending (average ambiguity < 200) from applying.
+            for (int t = 1; t <= 20; t++) Submit(e, s, "[期限:2][曖昧:500]" + Filler(t));
+            // All weights are zero: the balanced reference (id 12, origin).
             Assert.Equal(EndingJudge.Judge(s, e.Data.Endings), s.EndingId);
             Assert.Equal(12, s.EndingId);
         }
