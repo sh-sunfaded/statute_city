@@ -8,7 +8,7 @@
 |---|---|---|
 | S1 決定論コア | 完了 | `dotnet test` 全緑、仕様書§13の各ケース、別プロセス再実行のハッシュ一致 |
 | S2 検査ブリッジ | 完了 (Unity 6000.3.28f1 のLinuxで確認、2026-12-15) | .NETヘッドレスホストに加え、エディタ再生中のブリッジとビルドしたプレイヤー (`-batchmode`) の両方でバッチ6本が全緑、ハッシュは下表と一致、⑥は2プロセスで一致。スクショは3ゾーン・16本のバー・状態表示を目視で確認。詳細は `docs/s2-bridge.md` |
-| S3 SLM薄層 | 境界とモック (2026-12-15) + **W2 §2 の Gemini プロバイダ (2026-12-17)**。実 API は未呼び出し (キーなし) | `StatuteCity.Slm` (検査・フォールバック・応答ログ・テンプレート実装)、ブリッジの `/narrate` `/interpret` `/slmlog`、`BatchCheck --with-slm`。SLM ありでもバッチが全緑でハッシュ不変。W2 §2: `GeminiSlmProvider` / `data/slm-prompts.json` / 429 バックオフ / Unity の `UnityWebRequestTransport` と `PlayerPrefs` の鍵 、設定画面 (キー入力)・描写表示・オフライン時のトースト (`SlmPanel`。Android 実機の横画面で確認済み。本物のキーでのモデル描写は未確認) (テスト 342 件)。詳細は `docs/s3-slm.md` |
+| S3 SLM薄層 | 境界とモック (2026-12-15) + **W2 §2 の Gemini プロバイダ (2026-12-17)**。実 API は未呼び出し (キーなし) | `StatuteCity.Slm` (検査・フォールバック・応答ログ・テンプレート実装)、ブリッジの `/narrate` `/interpret` `/slmlog`、`BatchCheck --with-slm`。SLM ありでもバッチが全緑でハッシュ不変。W2 §2: `GeminiSlmProvider` / `data/slm-prompts.json` / 429 バックオフ / Unity の `UnityWebRequestTransport` と `PlayerPrefs` の鍵 、設定画面 (キー入力)・描写表示・オフライン時のトースト (`SlmPanel`。Android 実機の横画面で確認済み。本物のキーで `gemini-3.5-flash-lite` の描写が 1.2〜2.1 秒で返ることも確認済み) (テスト 342 件)。詳細は `docs/s3-slm.md` |
 | S4 CI | ワークフローとスクリプトまで完了 (2026-12-15)。**GitHub Actions 上での Unity ジョブは未実行** (セルフホストランナーが未登録) | `.github/workflows/ci.yml`、`scripts/ci/run-checks.sh` (手元で Linux Mono / IL2CPP / Windows(wine) とも全緑)。詳細は `docs/s4-ci.md` |
 | S5 Android配信 | 完了 (2026-12-15)。Release は**下書き**で未公開、署名は debug キー | 0.1.0 の AAB・`.apks`・APK・実機のバッチ検査レポート・起動確認ログ・チェックサムを下書き Release (v0.1.0、プレリリース) に添付。実機 (motorola edge 40 neo) で AAB から入れて起動を確認。詳細は `docs/s5-android.md` |
 
@@ -81,7 +81,7 @@ dotnet test                      # 138件すべて緑になることを確認
 - W2 決定論コア (仕様書 §3〜§6): 実装済み。残りは、W2 のコアを Unity の各ターゲット (Linux / Windows / Android) に同期 (`sync-unity-plugins.sh`) して、バッチ8本のハッシュが .NET と一致することの再確認。**下書き Release (v0.1.0) の添付物は W1 のコアで作ったもの**で、W2 のコアとはハッシュが違う。公開するなら作り直す。
 - W2仕様書 §2 (Gemini API の SLM 実装、検査ケース 17〜20)・§9 (スクショの見た目) は未着手。§11 の Gemini 4件のうち、描写201文字・`<` を含む・軸99のヒントのフォールバックは既存の SLM テストで覆っているが、「軸99 → `{"axis":-1,"direction":"none"}`」はテンプレートの答えへの差し替えになっていて仕様と違う。429のバックオフは `GeminiSlmProvider` がないので未実装。
 
-- S3 SLM薄層 (残り): Gemini の実 API 呼び出しの確認 (キーが必要)、本物のキーでのモデル描写の確認 (モデル名 `gemini-3.5-flash-lite` が通るか)、実機での応答時間 (3〜6秒)・メモリ・発熱の計測、描写の画面表示。境界とモックは完了済みで、`ISlmProvider` を実装して `BridgeOptions.SlmProvider` に渡せば差し込める (`docs/s3-slm.md`)。12/22 の判断では、計測が基準を下回ればモックのまま出す。
+- S3 SLM薄層 (残り): Gemini の実 API 呼び出しの確認 (キーが必要)、429 の頻度の把握、実機での応答時間 (3〜6秒)・メモリ・発熱の計測、描写の画面表示。境界とモックは完了済みで、`ISlmProvider` を実装して `BridgeOptions.SlmProvider` に渡せば差し込める (`docs/s3-slm.md`)。12/22 の判断では、計測が基準を下回ればモックのまま出す。
 - S4 CI (残り): セルフホストランナーを登録し (`docs/s4-ci.md` の準備手順)、リポジトリ変数 `UNITY_LINUX_PATH` / `UNITY_WINDOWS_PATH` を設定して、`main` への push で全ジョブが緑になることを確かめる。ワークフローとスクリプトは完成済み。
 - S5 Android (残り): 下書き Release (v0.1.0) の内容を確認して公開する。Google Play に出すなら、リリース keystore を作って Secrets (`ANDROID_KEYSTORE_BASE64` ほか) に入れ、アプリ ID (`com.DefaultCompany.StatuteCity`) を決め直す。`release.yml` はセルフホストランナー (`android` ラベルで端末つき) の登録後に初めて動かせる。
 
@@ -143,3 +143,5 @@ S1/S2 で仕様にない点をこちらで決めたもの。正本 canvas と照
 21. (2026-12-17 追記) W2 §2 の Gemini プロバイダを実装した。仕様書からの変更・解釈: (a) 解釈ヒントの検査は S3 の「ちょうど 2 キー」から「余分なキーは許容」に変えた。(b) 検査に失敗したヒントはテンプレートの答えではなく `{"axis":-1,"direction":"none"}` にする (出どころは `fallback`、理由は `invalid`)。それ以外の失敗 (タイムアウト・HTTP エラー・オフライン) は従来どおりテンプレートの答え。(c) 429 のバックオフ (2 秒 → 4 秒) は全体の持ち時間 (サービスのタイムアウト 6 秒) に収まる範囲だけ行うので、実際のリトライは 1 回までになりやすい。(d) 応答の JSON には小数が含まれるため、コアのリーダーとは別の寛容なリーダー (`LooseJson`) で読む (ゲーム状態には届かない)。(e) Unity のプロジェクトに `com.unity.modules.unitywebrequest` を追加した。(f) バッチはキーを持たないので外部 API を呼ばない。実 API を試すときだけ `BridgeHost --gemini` + 環境変数 `STATUTECITY_GEMINI_API_KEY`。
 22. (2026-12-17 追記) W2 §2.5/2.6 の設定画面とトーストを `SlmPanel` (IMGUI) で作った。仕様書の解釈: (a) トーストはキー設定済みでフォールバックしたときだけ出す。キー未設定のテンプレート応答では出さない。(b) トーストを意味のあるものにするため、状態が変わるたびに描写を頼んで画面下に出す小さな描写表示も同時に入れた (答えは表示のみ)。(c) 鍵は `PlayerPrefs` の写し (`SlmKeyStore.Current`) をワーカースレッドから読む。(d) 日本語フォントは OS のものを探し、なければ英語表示。IMGUI は `/screenshot` に写らない。
 23. (2026-12-17 追記) ユーザー指摘で Android の画面を横画面向けに整備した。端末の実画面は `adb exec-out screencap -p` で撮れる (IMGUI は `/screenshot` に写らない)。`UiMetrics` (セーフエリア・倍率・描写の帯) を `CityView` と `SlmPanel` が共有する。`stripEngineCode` を 0 にした (1 だと起動直後に class ID 115 のエラーで IMGUI が全部消えた。原因は未特定)。端末では IMGUI のテキスト欄がキーボードを閉じるまで文字を返さないので、`TouchScreenKeyboard` を自前で開く。偽のキーで実機から Gemini への HTTPS 呼び出しとフォールバックとトーストを確認したが、本物のキーでのモデル描写は未確認。
+
+24. (2026-12-17 追記) ユーザーが端末に本物の Gemini キーを入力し、実 API を確認した。モデル名は通り、描写は 1.2〜2.1 秒で返った。429 は一度出て定型文になった (連続で頼んだとき)。診断用に `SlmOutcome.Detail` を足した (ブリッジの応答にだけ出る)。描写の帯を 88dp に広げた (描写は最大 200 文字で、2〜3 行になる)。

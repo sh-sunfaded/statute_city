@@ -34,12 +34,19 @@ namespace StatuteCity.Slm
             Log = log ?? new SlmLog();
         }
 
+        private static string CombineDetail(string detail, string diagnostics)
+        {
+            if (string.IsNullOrEmpty(detail)) return diagnostics;
+            return string.IsNullOrEmpty(diagnostics) ? detail : detail + "; " + diagnostics;
+        }
+
         public async Task<Result<SlmOutcome>> RunAsync(SlmRequest request)
         {
             if (request == null) return Result<SlmOutcome>.Fail(ErrorCodes.InvalidInput, "request is null");
             var sw = Stopwatch.StartNew();
             string reason = null;
             string text = null;
+            string detail = null;
             try
             {
                 // Task.Run so that a provider that blocks synchronously still cannot hold the caller past the timeout.
@@ -48,6 +55,7 @@ namespace StatuteCity.Slm
                 if (done != t)
                 {
                     reason = SlmFallbackReasons.Timeout;
+                    detail = "no answer within " + _timeoutMs.ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms";
                 }
                 else
                 {
@@ -55,12 +63,13 @@ namespace StatuteCity.Slm
                     if (!r.IsOk)
                     {
                         reason = SlmFallbackReasons.Error;
+                        detail = r.Error.Message;
                     }
                     else
                     {
                         Result<string> v = SlmValidator.Validate(request.Kind, r.Value);
                         if (v.IsOk) text = v.Value;
-                        else reason = SlmFallbackReasons.Invalid;
+                        else { reason = SlmFallbackReasons.Invalid; detail = v.Error.Message; }
                     }
                 }
             }
@@ -93,6 +102,7 @@ namespace StatuteCity.Slm
                 Text = text,
                 Source = source,
                 FallbackReason = reason,
+                Detail = CombineDetail(detail, request.Diagnostics),
                 ElapsedMs = sw.ElapsedMilliseconds,
             };
             Log.Add(new SlmLogEntry { Key = outcome.Key, Kind = outcome.Kind, Text = outcome.Text, Source = outcome.Source });

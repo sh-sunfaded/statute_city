@@ -11,7 +11,7 @@ namespace StatuteCity.Game
     public static class UiMetrics
     {
         /// <summary>Height of the narration strip in logical units (one logical unit = one dp on a phone).</summary>
-        public const float NarrationHeight = 64f;
+        public const float NarrationHeight = 88f;
         public const float Margin = 8f;
 
         /// <summary>Pixels per logical unit: dp on a phone (160 dpi = 1), height / 720 elsewhere. Never below 1.</summary>

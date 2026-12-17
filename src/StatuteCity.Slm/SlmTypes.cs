@@ -41,6 +41,11 @@ namespace StatuteCity.Slm
         public GameState State;
         /// <summary>Statute text for interpretation. Null for narration.</summary>
         public string StatuteText;
+        /// <summary>
+        /// Set by a provider: a short, non-secret note about the call (HTTP status, finish reason, token counts). It is only
+        /// shown to the developer (bridge answers); it never reaches the player or the replay log and never contains the key.
+        /// </summary>
+        public string Diagnostics;
 
         public string Key
         {
@@ -65,6 +70,8 @@ namespace StatuteCity.Slm
         public string Text;
         public string Source;
         public string FallbackReason;
+        /// <summary>Why the fallback was used, or how the model call went (see SlmRequest.Diagnostics). Developer information only.</summary>
+        public string Detail;
         public long ElapsedMs;
     }
 

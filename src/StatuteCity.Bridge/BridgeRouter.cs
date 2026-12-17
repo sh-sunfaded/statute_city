@@ -255,6 +255,7 @@ namespace StatuteCity.Bridge
                 .Add("narration", r.Value.Text)
                 .Add("source", r.Value.Source)
                 .Add("fallbackReason", r.Value.FallbackReason)
+                .Add("detail", r.Value.Detail)
                 .Add("elapsedMs", r.Value.ElapsedMs)
                 .Add("turn", request.State.Turn)
                 .Add("stateHash", StateSerializer.Hash(request.State)));
@@ -285,6 +286,7 @@ namespace StatuteCity.Bridge
                 .Add("hint", new JsonObjectBuilder().Add("axis", hint.Value.Axis).Add("direction", hint.Value.Direction).Build())
                 .Add("source", r.Value.Source)
                 .Add("fallbackReason", r.Value.FallbackReason)
+                .Add("detail", r.Value.Detail)
                 .Add("elapsedMs", r.Value.ElapsedMs));
         }
 

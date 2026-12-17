@@ -564,5 +564,39 @@ namespace StatuteCity.Core.Tests
             Assert.True(r.IsOk);
             Assert.Equal(1, svc.Log.Entries().Count);
         }
+
+        // ---- developer diagnostics ----
+
+        [Fact]
+        public async Task OutcomeDetailShowsFinishReasonAndTokenCountsButNeverTheKey()
+        {
+            var t = new FakeTransport();
+            t.Replies.Enqueue(new HttpReply { Status = 200, Body = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"街は静かだ。\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":140,\"candidatesTokenCount\":9,\"thoughtsTokenCount\":30}}" });
+            var o = (await Service(Provider(t)).RunAsync(NarrateRequest())).Value;
+            Assert.Contains("http 200", o.Detail);
+            Assert.Contains("finish=STOP", o.Detail);
+            Assert.Contains("out=9", o.Detail);
+            Assert.Contains("thoughts=30", o.Detail);
+            Assert.DoesNotContain(Key, o.Detail);
+        }
+
+        [Fact]
+        public async Task OutcomeDetailTellsWhyTheFallbackWasUsed()
+        {
+            var t = new FakeTransport();
+            t.Replies.Enqueue(Status(403));
+            var o = (await Service(Provider(t)).RunAsync(NarrateRequest())).Value;
+            Assert.Equal(SlmSources.Fallback, o.Source);
+            Assert.Contains("HTTP 403", o.Detail);
+
+            var t2 = new FakeTransport();
+            t2.Replies.Enqueue(Ok(new string('あ', 201)));
+            var o2 = (await Service(Provider(t2)).RunAsync(NarrateRequest())).Value;
+            Assert.Contains("longer than 200", o2.Detail);
+
+            var slow = new SlmService(new SlowProvider(), new TemplateSlmProvider(DefaultEngine()), 200);
+            var o3 = (await slow.RunAsync(NarrateRequest())).Value;
+            Assert.Contains("no answer within 200 ms", o3.Detail);
+        }
     }
 }

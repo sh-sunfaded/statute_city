@@ -237,7 +237,7 @@ namespace StatuteCity.Game
             _button = new GUIStyle(GUI.skin.button) { font = _font, fontSize = 15 };
             _field = new GUIStyle(GUI.skin.textField) { font = _font, fontSize = 16, alignment = TextAnchor.MiddleLeft };
             _toast = new GUIStyle(GUI.skin.box) { font = _font, fontSize = 16, alignment = TextAnchor.MiddleCenter };
-            _narrationStyle = new GUIStyle(GUI.skin.box) { font = _font, fontSize = 15, wordWrap = true, alignment = TextAnchor.MiddleLeft };
+            _narrationStyle = new GUIStyle(GUI.skin.box) { font = _font, fontSize = 14, wordWrap = true, alignment = TextAnchor.MiddleLeft };
         }
     }
 }

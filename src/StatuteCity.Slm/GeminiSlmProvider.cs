@@ -56,7 +56,12 @@ namespace StatuteCity.Slm
                 {
                     HttpReply r = await _http.PostJsonAsync(url, _apiKey, body, _t.RequestTimeoutMs).ConfigureAwait(false);
                     if (r == null || r.Status == 0) return Result<string>.Fail(ErrorCodes.Internal, "no answer from the model service");
-                    if (r.Status == 200) return ExtractText(r.Body);
+                    if (r.Status == 200)
+                    {
+                        request.Diagnostics = "http 200; " + Describe(r.Body) + "; " + sw.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms" + (retries > 0 ? "; after " + retries + " retry" : "");
+                        return ExtractText(r.Body);
+                    }
+                    request.Diagnostics = "http " + r.Status.ToString(CultureInfo.InvariantCulture) + "; " + sw.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms" + (retries > 0 ? "; after " + retries + " retry" : "");
                     if (r.Status != 429) return Result<string>.Fail(ErrorCodes.Internal, "model service answered HTTP " + r.Status.ToString(CultureInfo.InvariantCulture));
                     if (retries >= _t.BackoffMs.Length) return Result<string>.Fail(ErrorCodes.Internal, "model service is rate limiting (HTTP 429)");
                     int wait = _t.BackoffMs[retries];
@@ -82,6 +87,23 @@ namespace StatuteCity.Slm
             sb.Append(",\"maxOutputTokens\":").Append(_t.MaxOutputTokens.ToString(CultureInfo.InvariantCulture));
             sb.Append(",\"topP\":").Append(Milli(_t.TopPMilli)).Append("}}");
             return sb.ToString();
+        }
+
+        /// <summary>finishReason and token counts of a 200 answer, for diagnosis (no text, no key).</summary>
+        public static string Describe(string json)
+        {
+            if (!LooseJson.TryParse(json, out object root)) return "unparsable";
+            var o = root as Dictionary<string, object>;
+            var cands = Member(o, "candidates") as List<object>;
+            var c = cands != null && cands.Count > 0 ? cands[0] as Dictionary<string, object> : null;
+            string finish = Member(c, "finishReason") as string ?? "-";
+            var usage = Member(o, "usageMetadata") as Dictionary<string, object>;
+            return "finish=" + finish + " prompt=" + Num(Member(usage, "promptTokenCount")) + " out=" + Num(Member(usage, "candidatesTokenCount")) + " thoughts=" + Num(Member(usage, "thoughtsTokenCount"));
+        }
+
+        private static string Num(object v)
+        {
+            return v is double ? ((long)(double)v).ToString(CultureInfo.InvariantCulture) : "-";
         }
 
         /// <summary>candidates[0].content.parts[0].text of a 200 answer (spec 2.4 step 1); a failure when it is not there (e.g. blocked for safety).</summary>
