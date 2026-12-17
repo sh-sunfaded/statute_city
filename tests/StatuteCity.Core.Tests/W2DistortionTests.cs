@@ -129,7 +129,8 @@ namespace StatuteCity.Core.Tests
             var e = DefaultEngine();
             long baseInd = e.Reset(5).Zones[0].Indicator;
             long afterMap = Distortion.ApplyRate(baseInd, 500);
-            Assert.Equal(Distortion.ApplyRate(afterMap, 300), s.Zones[0].Indicator);
+            long afterEconomic = Distortion.ApplyRate(afterMap, 300);
+            Assert.Equal(Distortion.ApplyRate(afterEconomic, -50), s.Zones[0].Indicator); // one statute: fixed compliance cost -50
         }
 
         [Fact]
@@ -143,6 +144,8 @@ namespace StatuteCity.Core.Tests
                 long b = e.Reset(seed).Zones[0].Indicator;
                 long mapFirst = Distortion.ApplyRate(Distortion.ApplyRate(b, 250), 150);
                 long econFirst = Distortion.ApplyRate(Distortion.ApplyRate(b, 150), 250);
+                mapFirst = Distortion.ApplyRate(mapFirst, -50);   // then the fixed compliance cost of the one statute
+                econFirst = Distortion.ApplyRate(econFirst, -50);
                 if (mapFirst == econFirst) continue;
                 sawDifference = true;
                 var s = e.Reset(seed);
@@ -153,7 +156,7 @@ namespace StatuteCity.Core.Tests
         }
 
         [Fact]
-        public void EventDistortionComesAfterEconomic()
+        public void EventDistortionComesAfterEconomicAndCompliance()
         {
             // 16 valid statutes: the loophole fires in the same turn as the zone distortions, after them.
             var e = DefaultEngine();
@@ -164,6 +167,7 @@ namespace StatuteCity.Core.Tests
             Assert.Single(report.Loopholes);
             long expected = Distortion.ApplyRate(b, report.MapRates[0]);
             expected = Distortion.ApplyRate(expected, report.EconomicRates[0]);
+            expected = Distortion.ApplyRate(expected, report.ComplianceRates[0]);
             expected = Distortion.ApplyRate(expected, report.Loopholes[0].Rate);
             Assert.Equal(expected, s.Zones[0].Indicator);
         }

@@ -17,6 +17,22 @@
     "strictAbove": 667,
     "laxBelow": 333
   },
+  "meta": {
+    "nudgeDeltaMul": 800,
+    "nudgeCostMul": 500,
+    "complianceCost": 50,
+    "complianceSmallIndicator": 200,
+    "complianceSmallMul": 2000,
+    "captureThreshold": 5,
+    "captureRelease": 2,
+    "captureDeltaMul": 1500,
+    "captureDecay": 1080,
+    "omnibusTurn": 10,
+    "omnibusMinValid": 8,
+    "omnibusCostMul": 700,
+    "omnibusAxisShift": 100,
+    "omnibusAxes": [0, 2, 3, 5, 7, 13, 14]
+  },
   "economic": {
     "fiscalAxis": 0,
     "fiscalHigh": 300,

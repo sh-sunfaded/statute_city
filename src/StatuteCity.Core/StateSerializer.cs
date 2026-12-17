@@ -26,6 +26,7 @@ namespace StatuteCity.Core
                     .AddNullable("sunsetTurns", t.SunsetTurns)
                     .Add("hierarchy", t.Hierarchy)
                     .Add("ambiguity", t.Ambiguity)
+                    .Add("nudge", t.Nudge)
                     .Add("isValid", t.IsValid)
                     .Add("createdTurn", t.CreatedTurn)
                     .Add("expiresTurn", t.ExpiresTurn)
@@ -49,6 +50,9 @@ namespace StatuteCity.Core
                     .Build());
             }
 
+            var captured = new List<JsonValue>(s.Captured.Length);
+            for (int i = 0; i < s.Captured.Length; i++) captured.Add(JsonValue.Bool(s.Captured[i]));
+
             return new JsonObjectBuilder()
                 .Add("seed", s.Seed)
                 .Add("turn", s.Turn)
@@ -58,6 +62,8 @@ namespace StatuteCity.Core
                 .Add("runEnded", s.RunEnded)
                 .AddNullable("endingId", s.EndingId)
                 .Add("loopholeCount", s.LoopholeCount)
+                .Add("captured", JsonValue.Arr(captured))
+                .Add("omnibusFired", s.OmnibusFired)
                 .Build();
         }
 
@@ -104,7 +110,20 @@ namespace StatuteCity.Core
                 RunEnded = r.Bool(o, "runEnded"),
                 EndingId = r.NullableInt(o, "endingId"),
                 LoopholeCount = (int)r.Long(o, "loopholeCount", 0, int.MaxValue),
+                OmnibusFired = r.Bool(o, "omnibusFired"),
             };
+            JsonValue captured = r.Array(o, "captured");
+            st.Captured = new bool[Constants.AxisCount];
+            if (captured != null)
+            {
+                if (captured.Items.Count != Constants.AxisCount) r.Fail("captured must have 16 values");
+                for (int i = 0; i < captured.Items.Count && i < Constants.AxisCount; i++)
+                {
+                    JsonValue v = captured.Items[i];
+                    if (v.Kind != JsonKind.Bool) r.Fail("captured value is not a boolean");
+                    else st.Captured[i] = v.BoolValue;
+                }
+            }
             JsonValue w = r.Array(o, "w");
             if (w != null)
             {
@@ -131,6 +150,7 @@ namespace StatuteCity.Core
                         SunsetTurns = r.NullableInt(t, "sunsetTurns"),
                         Hierarchy = (int)r.Long(t, "hierarchy", Constants.HierarchyMin, Constants.HierarchyMax),
                         Ambiguity = (int)r.Long(t, "ambiguity", Constants.AmbiguityMin, Constants.AmbiguityMax),
+                        Nudge = (int)r.Long(t, "nudge", NudgeKinds.None, NudgeKinds.NudgePlusExplanation),
                         IsValid = r.Bool(t, "isValid"),
                         CreatedTurn = (int)r.Long(t, "createdTurn", 0, int.MaxValue),
                         ExpiresTurn = (int)r.Long(t, "expiresTurn", 0, int.MaxValue),

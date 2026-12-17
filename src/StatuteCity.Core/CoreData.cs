@@ -35,6 +35,21 @@ namespace StatuteCity.Core
         public int FiscalLow;               // fiscal weight at or below which the effect is multiplied by FiscalLowMul
         public int FiscalHighMul;           // per SCALE
         public int FiscalLowMul;            // per SCALE
+        // W2 meta attributes (spec 4). Multipliers are per SCALE.
+        public int NudgeDeltaMul;           // delta multiplier of a nudge statute (0.8)
+        public int NudgeCostMul;            // compliance cost multiplier of a nudge statute (0.5)
+        public int ComplianceCost;          // fixed compliance cost per valid statute (rate, 50 = 5%)
+        public int ComplianceSmallIndicator;// zones with a smaller indicator pay SmallMul times the cost
+        public int ComplianceSmallMul;      // 2.0
+        public int CaptureThreshold;        // valid statutes on one axis that fix the axis
+        public int CaptureRelease;          // fewer valid statutes than this release a fixed axis
+        public int CaptureDeltaMul;         // delta multiplier on a fixed axis (1.5)
+        public int CaptureDecay;            // decay factor on a fixed axis (1080); the normal one is Constants.Gamma
+        public int OmnibusTurn;             // the codification event is judged once, when this turn is processed
+        public int OmnibusMinValid;         // valid statutes needed for it to fire
+        public int OmnibusCostMul;          // compliance cost multiplier afterwards (0.7)
+        public int OmnibusAxisShift;        // weight change of the hidden-cover-risk axis (-100)
+        public int[] OmnibusAxes;           // regulatory axes the risk may hit
         public int ZoneRateLimit;       // X: per-application change-rate cap (1000 = 100%)
         public int EventExcessUnit;     // weight-equivalent added per excess statute in the event distortion
         public ZoneConfig[] Zones;
@@ -190,6 +205,36 @@ namespace StatuteCity.Core
                 {
                     r.Fail("ruleStrictness must satisfy initial <= max, laxBelow <= strictAbove <= max");
                 }
+            }
+            JsonValue meta = r.Obj(root, "meta");
+            if (meta != null)
+            {
+                bal.NudgeDeltaMul = r.Int(meta, "nudgeDeltaMul", 0, 100000);
+                bal.NudgeCostMul = r.Int(meta, "nudgeCostMul", 0, 100000);
+                bal.ComplianceCost = r.Int(meta, "complianceCost", 0, 100000);
+                bal.ComplianceSmallIndicator = r.Int(meta, "complianceSmallIndicator", 0, 1000000000);
+                bal.ComplianceSmallMul = r.Int(meta, "complianceSmallMul", 0, 100000);
+                bal.CaptureThreshold = r.Int(meta, "captureThreshold", 1, 100000);
+                bal.CaptureRelease = r.Int(meta, "captureRelease", 0, 100000);
+                bal.CaptureDeltaMul = r.Int(meta, "captureDeltaMul", 0, 100000);
+                bal.CaptureDecay = r.Int(meta, "captureDecay", 0, 100000);
+                bal.OmnibusTurn = r.Int(meta, "omnibusTurn", 1, 10000);
+                bal.OmnibusMinValid = r.Int(meta, "omnibusMinValid", 0, 100000);
+                bal.OmnibusCostMul = r.Int(meta, "omnibusCostMul", 0, 100000);
+                bal.OmnibusAxisShift = r.Int(meta, "omnibusAxisShift", 0, Constants.WeightMax);
+                JsonValue axes = r.Arr(meta, "omnibusAxes");
+                if (axes != null)
+                {
+                    if (axes.Items.Count == 0) r.Fail("meta.omnibusAxes must not be empty");
+                    bal.OmnibusAxes = new int[axes.Items.Count];
+                    for (int i = 0; i < axes.Items.Count; i++)
+                    {
+                        JsonValue v = axes.Items[i];
+                        if (v.Kind != JsonKind.Integer || v.IntValue < 0 || v.IntValue >= Constants.AxisCount) r.Fail("meta.omnibusAxes has an invalid axis");
+                        else bal.OmnibusAxes[i] = (int)v.IntValue;
+                    }
+                }
+                if (r.Error == null && bal.CaptureRelease > bal.CaptureThreshold) r.Fail("meta.captureRelease must not exceed captureThreshold");
             }
             JsonValue eco = r.Obj(root, "economic");
             if (eco != null)

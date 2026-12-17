@@ -41,6 +41,7 @@ namespace StatuteCity.Core
         public int? SunsetTurns;
         public int Hierarchy = Constants.HierarchyDefault;
         public int Ambiguity = Constants.AmbiguityDefault;
+        public int Nudge = NudgeKinds.None;
         public string Body = "";
     }
 
@@ -53,6 +54,8 @@ namespace StatuteCity.Core
         public const string SunsetKey = "期限";
         public const string HierarchyKey = "階層";
         public const string AmbiguityKey = "曖昧";
+        public const string NudgeTag = "ナッジ";
+        public const string NudgeExplainedTag = "ナッジ+説明";
 
         // Values of 期限 meaning "no sunset".
         private static readonly string[] NoSunsetWords = { "なし", "無", "無期限" };
@@ -74,7 +77,17 @@ namespace StatuteCity.Core
                 if (close < 0) break;
                 string inner = normalized.Substring(p + 1, close - p - 1);
                 int colon = inner.IndexOf(':');
-                if (colon <= 0) break;
+                if (colon < 0)
+                {
+                    // Flag tags without a value: [ナッジ] and [ナッジ+説明].
+                    string flag = Trim(inner);
+                    if (string.Equals(flag, NudgeTag, StringComparison.Ordinal)) tags.Nudge = NudgeKinds.Nudge;
+                    else if (string.Equals(flag, NudgeExplainedTag, StringComparison.Ordinal)) tags.Nudge = NudgeKinds.NudgePlusExplanation;
+                    else break;
+                    pos = close + 1;
+                    continue;
+                }
+                if (colon == 0) break;
                 string key = Trim(inner.Substring(0, colon));
                 string value = Trim(inner.Substring(colon + 1));
                 Apply(tags, key, value);
@@ -112,7 +125,7 @@ namespace StatuteCity.Core
                 if (TryParseFixed(value, out v)) tags.Ambiguity = (int)FixedPoint.Clamp(v, Constants.AmbiguityMin, Constants.AmbiguityMax);
                 return;
             }
-            // Unknown tag keys are ignored (reserved for W2 meta attributes).
+            // Unknown tag keys are ignored.
         }
 
         private static string Trim(string s)

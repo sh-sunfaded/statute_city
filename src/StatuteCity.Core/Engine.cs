@@ -48,6 +48,8 @@ namespace StatuteCity.Core
                 Seed = seed,
                 Turn = Constants.FirstTurn,
                 W = new int[Constants.AxisCount],
+                Captured = new bool[Constants.AxisCount],
+                OmnibusFired = false,
                 Statutes = new List<Statute>(),
                 Zones = zones,
                 RunEnded = false,
@@ -75,6 +77,7 @@ namespace StatuteCity.Core
                 SunsetTurns = tags.SunsetTurns,
                 Hierarchy = tags.Hierarchy,
                 Ambiguity = tags.Ambiguity,
+                Nudge = tags.Nudge,
                 IsValid = true,
                 CreatedTurn = turn,
                 ExpiresTurn = tags.SunsetTurns.HasValue ? turn + tags.SunsetTurns.Value : int.MaxValue,
@@ -135,20 +138,21 @@ namespace StatuteCity.Core
             ApplyHierarchy(state, fresh, turn);
             state.Statutes.AddRange(fresh);
 
-            // 4. Clip each valid statute's delta and sum per axis.
+            // 4. Clip each valid statute's delta (then nudge and capture multipliers, W2 spec 4.2/4.5) and sum per axis.
             var deltaAxis = new int[Constants.AxisCount];
             for (int i = 0; i < fresh.Count; i++)
             {
                 Statute s = fresh[i];
                 if (!s.IsValid || s.Axis < 0) continue;
-                deltaAxis[s.Axis] += FixedPoint.Clamp(s.Delta, -Constants.DeltaClip, Constants.DeltaClip);
+                deltaAxis[s.Axis] += Meta.EffectiveDelta(s.Delta, s.Nudge, state.Captured[s.Axis], bal);
             }
             report.DeltaAxis = deltaAxis;
 
-            // 5-6. Decay once per turn (integer division, truncation toward zero), add, clip.
+            // 5-6. Decay once per turn (integer division, truncation toward zero; a captured axis uses the capture decay), add, clip.
             for (int a = 0; a < Constants.AxisCount; a++)
             {
-                int w = (int)(((long)state.W[a] * Constants.Gamma) / Constants.Scale);
+                int gamma = state.Captured[a] ? bal.CaptureDecay : Constants.Gamma;
+                int w = (int)(((long)state.W[a] * gamma) / Constants.Scale);
                 w += deltaAxis[a];
                 state.W[a] = FixedPoint.Clamp(w, Constants.WeightMin, Constants.WeightMax);
             }
@@ -183,11 +187,49 @@ namespace StatuteCity.Core
                 report.EconomicRates[z] = rate;
             }
 
+            // 6c. Fixed compliance cost, once per statute valid at enactment (W2 spec 4.3).
+            int costSum = 0;
+            for (int i = 0; i < fresh.Count; i++)
+            {
+                if (fresh[i].IsValid) costSum += Meta.StatuteCost(fresh[i].Nudge, state.OmnibusFired, bal);
+            }
+            report.ComplianceRates = new int[state.Zones.Length];
+            for (int z = 0; z < state.Zones.Length; z++)
+            {
+                int rate = Meta.ComplianceRate(costSum, state.Zones[z].Indicator, bal);
+                state.Zones[z].Indicator = Distortion.ApplyRate(state.Zones[z].Indicator, rate);
+                report.ComplianceRates[z] = rate;
+            }
+
             // 7. Sunset.
             for (int i = 0; i < state.Statutes.Count; i++)
             {
                 Statute s = state.Statutes[i];
                 if (s.IsValid && s.ExpiresTurn <= turn) Invalidate(s, InvalidReasons.Expired, turn);
+            }
+
+            // 7b. Omnibus (W2 spec 4.4): judged once, when the configured turn is processed. The hidden-cover risk
+            // picks a regulatory axis from the seeded PRNG and lowers its weight.
+            if (!state.OmnibusFired && turn == bal.OmnibusTurn && state.ValidStatuteCount() >= bal.OmnibusMinValid)
+            {
+                state.OmnibusFired = true;
+                int axis = Meta.OmnibusAxis(state.Seed, bal);
+                state.W[axis] = FixedPoint.Clamp(state.W[axis] - bal.OmnibusAxisShift, Constants.WeightMin, Constants.WeightMax);
+                report.OmnibusFired = true;
+                report.OmnibusAxis = axis;
+            }
+
+            // 7c. Capture (W2 spec 4.5): an axis with enough valid statutes becomes fixed, and is released
+            // once fewer than CaptureRelease remain. Applies from the next turn on.
+            for (int a = 0; a < Constants.AxisCount; a++)
+            {
+                int onAxis = 0;
+                for (int i = 0; i < state.Statutes.Count; i++)
+                {
+                    if (state.Statutes[i].IsValid && state.Statutes[i].Axis == a) onAxis++;
+                }
+                if (!state.Captured[a] && onAxis >= bal.CaptureThreshold) state.Captured[a] = true;
+                else if (state.Captured[a] && onAxis < bal.CaptureRelease) state.Captured[a] = false;
             }
 
             // 8. Loophole penalty: k-th firing when valid > LAW_LIMIT + LAW_REARM * (k - 1).
@@ -288,7 +330,7 @@ namespace StatuteCity.Core
             s.InvalidatedTurn = turn;
         }
 
-        /// <summary>RIA preview (design v0.6 2): clipped dictionary delta times (1 - ambiguity). No state change.</summary>
+        /// <summary>RIA preview (design v0.6 2): clipped dictionary delta (with the nudge factor) times (1 - ambiguity). No state change.</summary>
         public Result<RiaPreview> Preview(string text)
         {
             var s = ParseStatute(text, 0, 1);
@@ -296,7 +338,7 @@ namespace StatuteCity.Core
             var p = new RiaPreview { Axis = s.Value.Axis, Ambiguity = s.Value.Ambiguity };
             if (s.Value.Axis >= 0)
             {
-                int clipped = FixedPoint.Clamp(s.Value.Delta, -Constants.DeltaClip, Constants.DeltaClip);
+                int clipped = Meta.EffectiveDelta(s.Value.Delta, s.Value.Nudge, false, _data.Balance);
                 p.Score = (int)(((long)clipped * (Constants.Scale - s.Value.Ambiguity)) / Constants.Scale);
             }
             return Result<RiaPreview>.Ok(p);
@@ -310,7 +352,52 @@ namespace StatuteCity.Core
         public int Ambiguity;
     }
 
-    /// <summary>Distortion templates (spec 7). W1 implements map and event only.</summary>
+    /// <summary>W2 meta attributes (spec 4): nudge, compliance cost, omnibus, capture. Pure functions of the balance values.</summary>
+    public static class Meta
+    {
+        private const ulong OmnibusSalt = 0x4F4D4E4942555321UL;
+
+        /// <summary>
+        /// Effective delta of one statute: clip to the delta range, nudge (x0.8 for [ナッジ] only), capture (x1.5 on a fixed axis),
+        /// then clip again so the per-statute range [-300, +300] always holds.
+        /// </summary>
+        public static int EffectiveDelta(int rawDelta, int nudge, bool axisCaptured, Balance bal)
+        {
+            long d = FixedPoint.Clamp(rawDelta, -Constants.DeltaClip, Constants.DeltaClip);
+            if (nudge == NudgeKinds.Nudge) d = (d * bal.NudgeDeltaMul) / Constants.Scale;
+            if (axisCaptured) d = (d * bal.CaptureDeltaMul) / Constants.Scale;
+            return (int)FixedPoint.Clamp(d, -Constants.DeltaClip, Constants.DeltaClip);
+        }
+
+        /// <summary>
+        /// Compliance cost of one statute (a positive rate): the fixed cost, halved for either nudge kind,
+        /// then x0.7 once the omnibus has fired. The order is fixed: nudge first, omnibus second.
+        /// </summary>
+        public static int StatuteCost(int nudge, bool omnibusFired, Balance bal)
+        {
+            long c = bal.ComplianceCost;
+            if (nudge != NudgeKinds.None) c = (c * bal.NudgeCostMul) / Constants.Scale;
+            if (omnibusFired) c = (c * bal.OmnibusCostMul) / Constants.Scale;
+            return (int)c;
+        }
+
+        /// <summary>Applied rate for a zone: minus the summed cost, doubled for a zone whose indicator is below the small threshold, clipped to -X.</summary>
+        public static int ComplianceRate(int costSum, long zoneIndicator, Balance bal)
+        {
+            long t = costSum;
+            if (zoneIndicator < bal.ComplianceSmallIndicator) t = (t * bal.ComplianceSmallMul) / Constants.Scale;
+            return (int)-FixedPoint.Clamp(t, 0, bal.ZoneRateLimit);
+        }
+
+        /// <summary>Regulatory axis hit by the omnibus hidden-cover risk: a pure function of the seed (own SplitMix64 stream).</summary>
+        public static int OmnibusAxis(int seed, Balance bal)
+        {
+            var rng = new SplitMix64(unchecked((ulong)seed ^ OmnibusSalt));
+            return bal.OmnibusAxes[(int)rng.NextBelow(bal.OmnibusAxes.Length)];
+        }
+    }
+
+    /// <summary>Distortion templates (spec 7, W2 spec 3): map, rule, economic and event.</summary>
     public static class Distortion
     {
         /// <summary>Map distortion: rate = signed w * MAP / SCALE, clipped to [-X, +X].</summary>

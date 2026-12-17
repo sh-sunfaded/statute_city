@@ -12,6 +12,16 @@ namespace StatuteCity.Core
         public const int Preempted = 2;
     }
 
+    /// <summary>Nudge tag kinds (W2 spec 4.2).</summary>
+    public static class NudgeKinds
+    {
+        public const int None = 0;
+        /// <summary>[ナッジ]: delta x0.8, compliance cost x0.5.</summary>
+        public const int Nudge = 1;
+        /// <summary>[ナッジ+説明]: delta unchanged, compliance cost x0.5.</summary>
+        public const int NudgePlusExplanation = 2;
+    }
+
     /// <summary>One statute (spec 2). Fields after ExpiresTurn are additions needed for hashing and hierarchy.</summary>
     public sealed class Statute
     {
@@ -20,6 +30,7 @@ namespace StatuteCity.Core
         public int? SunsetTurns;     // null = no sunset
         public int Hierarchy;        // 1..3
         public int Ambiguity;        // 0..1000
+        public int Nudge;            // NudgeKinds.*: 0 none, 1 [ナッジ], 2 [ナッジ+説明]
         public bool IsValid;
         public int CreatedTurn;
         public int ExpiresTurn;      // int.MaxValue when no sunset
@@ -68,6 +79,8 @@ namespace StatuteCity.Core
         public bool RunEnded;
         public int? EndingId;
         public int LoopholeCount;
+        public bool[] Captured;          // per axis: fixed by capture (W2 spec 4.5)
+        public bool OmnibusFired;        // the codification event has fired (W2 spec 4.4)
 
         public int ValidStatuteCount()
         {
@@ -83,6 +96,7 @@ namespace StatuteCity.Core
         {
             var c = (GameState)MemberwiseClone();
             c.W = (int[])W.Clone();
+            c.Captured = (bool[])Captured.Clone();
             c.Statutes = new List<Statute>(Statutes.Count);
             for (int i = 0; i < Statutes.Count; i++) c.Statutes.Add(Statutes[i].Clone());
             c.Zones = new ZoneState[Zones.Length];
@@ -110,6 +124,9 @@ namespace StatuteCity.Core
         public List<LoopholeEvent> Loopholes = new List<LoopholeEvent>();
         public bool RunEnded;
         public int? EndingId;
+        public int[] ComplianceRates;        // per zone, applied rate of the fixed compliance cost
+        public bool OmnibusFired;            // the codification event fired this turn
+        public int OmnibusAxis = -1;         // axis hit by the hidden-cover risk, -1 when it did not fire
         public int StrictnessDelta;          // rule distortion applied to every zone this turn (0 when it did not move)
         public int[] MapRates;               // per zone
         public int[] EconomicRates;          // per zone
