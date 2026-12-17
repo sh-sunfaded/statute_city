@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "comment": "Prompt templates and request settings of the Gemini SLM provider (W2 spec 2.2-2.3). Placeholders in curly braces are filled by SlmPrompts. temperature/topP are per-mille integers (700 = 0.7) because the core JSON reader has no floating point.",
+  "model": "gemini-3.5-flash-lite",
+  "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+  "requestTimeoutMs": 6000,
+  "backoffMs": [
+    2000,
+    4000
+  ],
+  "generation": {
+    "temperatureMilli": 700,
+    "maxOutputTokens": 256,
+    "topPMilli": 900
+  },
+  "system": "あなたは都市シミュレーションゲームの官僚です。与えられた条文と都市の状態に基づき、与えられたタスクのみを答えてください。それ以外の発言はしないでください。",
+  "narrate": "【タスク】描写\n【現在のターン】{turn}/20\n【ゾーン】A(工業)指標:{indA} B(商業)指標:{indB} C(住宅)指標:{indC}\n【重み上位3軸】{top3}\n【投入された条文】{lawText}\n上記を踏まえ、都市の様子を1〜200文字で描写してください。制御文字・<・>は使わないでください。",
+  "interpret": "【タスク】解釈ヒント\n【条文】{lawText}\n【軸一覧】0:財政 1:金融 2:土地利用 3:建築防災 4:交通 5:治安 6:福祉教育医療 7:環境公害 8:人口住宅 9:商業産業 10:文化観光 11:外交通商 12:雇用労働 13:社会保障 14:エネルギー資源 15:科学技術\nこの条文が最も影響する軸と方向を次だけで答えてください: {\"axis\":N,\"direction\":\"up|down|none\"} (Nは-1〜15、影響なしならaxis=-1,direction=\"none\")。JSON以外の文字は出力しないでください。"
+}

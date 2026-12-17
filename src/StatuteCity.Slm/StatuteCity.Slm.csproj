@@ -9,6 +9,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../data/slm-prompts.json" LogicalName="StatuteCity.Data.slm-prompts.json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../StatuteCity.Core/StatuteCity.Core.csproj" />
   </ItemGroup>
 </Project>

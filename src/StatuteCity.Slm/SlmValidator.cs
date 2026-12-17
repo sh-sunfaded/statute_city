@@ -16,18 +16,38 @@ namespace StatuteCity.Slm
             if (text == null) return Result<string>.Fail(ErrorCodes.InvalidInput, "narration is null");
             string t = text.Trim();
             if (t.Length == 0) return Result<string>.Fail(ErrorCodes.InvalidInput, "narration is empty");
-            if (t.Length > MaxNarrationLength) return Result<string>.Fail(ErrorCodes.InvalidInput, "narration is longer than " + MaxNarrationLength + " chars");
+            if (CodePointCount(t) > MaxNarrationLength) return Result<string>.Fail(ErrorCodes.InvalidInput, "narration is longer than " + MaxNarrationLength + " characters");
             for (int i = 0; i < t.Length; i++)
             {
                 char c = t[i];
-                if (c < 0x20 || c == 0x7f || c == '<' || c == '>') return Result<string>.Fail(ErrorCodes.InvalidInput, "narration contains a control or markup character");
+                // C0 controls, DEL and C1 controls, plus the two markup characters. No normalization: the text is for display.
+                if (c < 0x20 || (c >= 0x7f && c <= 0x9f) || c == '<' || c == '>') return Result<string>.Fail(ErrorCodes.InvalidInput, "narration contains a control or markup character");
             }
             return Result<string>.Ok(t);
         }
 
+        /// <summary>Number of Unicode code points: a surrogate pair counts as one character (W2 spec 2.4).</summary>
+        public static int CodePointCount(string s)
+        {
+            int n = 0;
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) i++;
+                n++;
+            }
+            return n;
+        }
+
+        /// <summary>The hint that means "this statute moves nothing".</summary>
+        public static InterpretationHint NeutralHint()
+        {
+            return new InterpretationHint { Axis = -1, Direction = "none" };
+        }
+
         /// <summary>
-        /// Interpretation hint: exactly {"axis":N,"direction":"up|down|none"} with N in -1..15, and axis -1 if and only
-        /// if direction is "none". Returns the hint; use ToText for the canonical form.
+        /// Interpretation hint: a JSON object whose axis is an integer in -1..15 and whose direction is "up", "down" or "none",
+        /// with axis -1 if and only if direction is "none". Further keys are tolerated and dropped (W2 spec 2.4).
+        /// Returns the hint; use ToText for the canonical form.
         /// </summary>
         public static Result<InterpretationHint> ValidateHint(string text)
         {
@@ -35,7 +55,7 @@ namespace StatuteCity.Slm
             var p = JsonParser.Parse(text);
             if (!p.IsOk) return Result<InterpretationHint>.Fail(ErrorCodes.InvalidInput, "hint is not valid JSON");
             JsonValue o = p.Value;
-            if (o.Kind != JsonKind.Object || o.Members.Count != 2) return Result<InterpretationHint>.Fail(ErrorCodes.InvalidInput, "hint must have exactly axis and direction");
+            if (o.Kind != JsonKind.Object) return Result<InterpretationHint>.Fail(ErrorCodes.InvalidInput, "hint must be a JSON object");
             JsonValue axis = o.Get("axis");
             JsonValue dir = o.Get("direction");
             if (axis == null || axis.Kind != JsonKind.Integer || dir == null || dir.Kind != JsonKind.String)

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using StatuteCity.Bridge;
 using StatuteCity.Core;
+using StatuteCity.Slm;
 using UnityEngine;
 
 namespace StatuteCity.Game
@@ -18,6 +19,7 @@ namespace StatuteCity.Game
     ///   -bridgeToken T      fixed token (default: random per launch)
     ///   -bridgeSeed N       seed before the first /reset (default 0)
     ///   -screenshotDir DIR  /screenshot output (default: Application.persistentDataPath/screenshots)
+    ///   -slmMock            ignore a saved Gemini key and answer from templates only
     /// Headless batch run: ./StatuteCity.x86_64 -batchmode -logFile - -bridgeJson /tmp/bridge.json
     /// (do not pass -nographics if /screenshot is needed).
     /// </summary>
@@ -57,6 +59,22 @@ namespace StatuteCity.Game
                 Port = IntArg("-bridgePort", 0),
                 InitialSeed = IntArg("-bridgeSeed", 0),
             };
+
+            // The player's own Gemini key (PlayerPrefs). Without a key, or with -slmMock, answers come from templates only.
+            // Batch runs and CI never set a key, so they never call the network (W2 spec 2.7).
+            string slmKey = HasArg("-slmMock") ? "" : SlmKeyStore.Get();
+            if (GeminiSlmProvider.HasKey(slmKey))
+            {
+                var templates = SlmPromptTemplates.LoadEmbedded();
+                if (templates.IsOk)
+                {
+                    options.SlmProvider = new GeminiSlmProvider(slmKey, new UnityWebRequestTransport(dispatcher), templates.Value, options.SlmTimeoutMs);
+                }
+                else
+                {
+                    Debug.LogWarning("[StatuteCity] SLM templates unavailable, using the mock: " + templates.Error);
+                }
+            }
 
             if (!BridgeEnabled())
             {

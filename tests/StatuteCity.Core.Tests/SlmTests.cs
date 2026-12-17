@@ -76,7 +76,7 @@ namespace StatuteCity.Core.Tests
         [InlineData("{\"axis\":-1,\"direction\":\"up\"}", false)]
         [InlineData("{\"axis\":3,\"direction\":\"sideways\"}", false)]
         [InlineData("{\"axis\":\"3\",\"direction\":\"up\"}", false)]
-        [InlineData("{\"axis\":3,\"direction\":\"up\",\"extra\":1}", false)]
+        [InlineData("{\"axis\":3,\"direction\":\"up\",\"extra\":1}", true)]
         [InlineData("{\"axis\":3}", false)]
         [InlineData("axis 3 up", false)]
         [InlineData("", false)]

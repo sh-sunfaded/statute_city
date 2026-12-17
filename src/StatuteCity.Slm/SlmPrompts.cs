@@ -51,25 +51,91 @@ namespace StatuteCity.Slm
             return "不明";
         }
 
+        private static SlmPromptTemplates _default;
+
+        /// <summary>The embedded templates (data/slm-prompts.json), loaded once.</summary>
+        public static SlmPromptTemplates Templates
+        {
+            get
+            {
+                SlmPromptTemplates t = _default;
+                if (t == null)
+                {
+                    var r = SlmPromptTemplates.LoadEmbedded();
+                    if (!r.IsOk) throw new System.InvalidOperationException(r.Error.ToString());
+                    t = _default = r.Value;
+                }
+                return t;
+            }
+        }
+
+        public const int MaxLawTextLength = 400;
+
         public static SlmRequest ForNarration(GameState state, CoreData data)
         {
+            return ForNarration(state, data, Templates);
+        }
+
+        /// <summary>
+        /// Narration prompt (W2 spec 2.3). The statutes shown are those enacted in the latest turn that has any.
+        /// The law text is substituted last, so braces inside a statute are never read as placeholders.
+        /// </summary>
+        public static SlmRequest ForNarration(GameState state, CoreData data, SlmPromptTemplates templates)
+        {
             GameState snap = state.Clone();
-            var sb = new StringBuilder();
-            sb.Append("次の都市の様子を、一文か二文で描写してください。\n");
-            sb.Append("ターン:").Append(Num(snap.Turn)).Append('\n');
-            foreach (ZoneState z in snap.Zones) sb.Append(ZoneName(z.Role)).Append(':').Append(Num(z.Indicator)).Append('\n');
-            foreach (int a in LeadingAxes(snap, 3)) sb.Append(AxisName(a)).Append(':').Append(Num(snap.W[a])).Append('\n');
-            sb.Append("抜け穴:").Append(Num(snap.LoopholeCount)).Append('\n');
-            if (snap.RunEnded && snap.EndingId.HasValue) sb.Append("結末:").Append(EndingName(data, snap.EndingId.Value)).Append('\n');
-            return new SlmRequest { Kind = SlmKinds.Narrate, Prompt = sb.ToString(), State = snap };
+            var top = new StringBuilder();
+            foreach (int a in LeadingAxes(snap, 3))
+            {
+                if (top.Length > 0) top.Append(", ");
+                top.Append(AxisName(a)).Append(':').Append(Num(snap.W[a]));
+            }
+            if (top.Length == 0) top.Append("なし");
+
+            int latest = 0;
+            foreach (Statute st in snap.Statutes) if (st.CreatedTurn > latest) latest = st.CreatedTurn;
+            var law = new StringBuilder();
+            foreach (Statute st in snap.Statutes)
+            {
+                if (st.CreatedTurn != latest) continue;
+                if (law.Length > 0) law.Append("／");
+                law.Append(st.RawText);
+            }
+            string lawText = law.Length == 0 ? "なし" : Clip(law.ToString(), MaxLawTextLength);
+
+            string prompt = templates.Narrate
+                .Replace("{turn}", Num(snap.Turn))
+                .Replace("{indA}", Num(ZoneIndicator(snap, "industrial")))
+                .Replace("{indB}", Num(ZoneIndicator(snap, "commercial")))
+                .Replace("{indC}", Num(ZoneIndicator(snap, "residential")))
+                .Replace("{top3}", top.ToString())
+                .Replace("{lawText}", lawText);
+            return new SlmRequest { Kind = SlmKinds.Narrate, Prompt = prompt, SystemPrompt = templates.System, State = snap };
         }
 
         public static SlmRequest ForInterpretation(string statuteText)
         {
-            var sb = new StringBuilder();
-            sb.Append("次の条文が動かす軸の番号(0〜15)と向き(up/down/none)を、JSONで答えてください。\n");
-            sb.Append("条文:").Append(statuteText).Append('\n');
-            return new SlmRequest { Kind = SlmKinds.Interpret, Prompt = sb.ToString(), StatuteText = statuteText };
+            return ForInterpretation(statuteText, Templates);
+        }
+
+        public static SlmRequest ForInterpretation(string statuteText, SlmPromptTemplates templates)
+        {
+            string prompt = templates.Interpret.Replace("{lawText}", Clip(statuteText ?? "", MaxLawTextLength));
+            return new SlmRequest { Kind = SlmKinds.Interpret, Prompt = prompt, SystemPrompt = templates.System, StatuteText = statuteText };
+        }
+
+        private static long ZoneIndicator(GameState s, string role)
+        {
+            foreach (ZoneState z in s.Zones) if (string.Equals(z.Role, role, System.StringComparison.Ordinal)) return z.Indicator;
+            return 0;
+        }
+
+        /// <summary>At most `max` UTF-16 units, never cutting a surrogate pair in half.</summary>
+        private static string Clip(string s, int max)
+        {
+            if (s.Length <= max) return s;
+            int n = max;
+            if (char.IsHighSurrogate(s[n - 1])) n--;
+            return s.Substring(0, n);
         }
 
         internal static string Num(long v)

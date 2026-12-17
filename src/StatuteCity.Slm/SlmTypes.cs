@@ -35,6 +35,8 @@ namespace StatuteCity.Slm
     {
         public string Kind;
         public string Prompt;
+        /// <summary>System instruction sent with the prompt by providers that have one (not part of Key). Null when there is none.</summary>
+        public string SystemPrompt;
         /// <summary>Snapshot for narration (a private clone). Null for interpretation.</summary>
         public GameState State;
         /// <summary>Statute text for interpretation. Null for narration.</summary>

@@ -8,6 +8,7 @@
     "overrideReferences": true,
     "precompiledReferences": [
         "StatuteCity.Core.dll",
+        "StatuteCity.Slm.dll",
         "StatuteCity.Bridge.dll"
     ],
     "autoReferenced": true,

@@ -64,6 +64,12 @@ namespace StatuteCity.Slm
             }
 
             string source = SlmSources.Primary;
+            if (text == null && reason == SlmFallbackReasons.Invalid && string.Equals(request.Kind, SlmKinds.Interpret, StringComparison.Ordinal))
+            {
+                // W2 spec 2.4: a hint that fails validation becomes "no effect" instead of the template's guess.
+                source = SlmSources.Fallback;
+                text = SlmValidator.ToText(SlmValidator.NeutralHint());
+            }
             if (text == null)
             {
                 source = SlmSources.Fallback;
