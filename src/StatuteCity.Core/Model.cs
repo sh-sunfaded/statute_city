@@ -50,6 +50,7 @@ namespace StatuteCity.Core
         public int ZoneId;
         public string Role;
         public long Indicator;
+        public int Strictness;       // interpretation strictness indicator (W2 spec 3.1), 0..StrictnessMax
 
         public ZoneState Clone()
         {
@@ -109,5 +110,8 @@ namespace StatuteCity.Core
         public List<LoopholeEvent> Loopholes = new List<LoopholeEvent>();
         public bool RunEnded;
         public int? EndingId;
+        public int StrictnessDelta;          // rule distortion applied to every zone this turn (0 when it did not move)
+        public int[] MapRates;               // per zone
+        public int[] EconomicRates;          // per zone
     }
 }

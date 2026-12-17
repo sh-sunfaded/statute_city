@@ -41,7 +41,7 @@ namespace StatuteCity.Core
             {
                 ZoneConfig zc = _data.Balance.Zones[i];
                 long jitter = zc.Jitter > 0 ? rng.NextBelow(2 * zc.Jitter + 1) - zc.Jitter : 0;
-                zones[i] = new ZoneState { ZoneId = zc.ZoneId, Role = zc.Role, Indicator = zc.BaseIndicator + jitter };
+                zones[i] = new ZoneState { ZoneId = zc.ZoneId, Role = zc.Role, Indicator = zc.BaseIndicator + jitter, Strictness = _data.Balance.StrictnessInitial };
             }
             return new GameState
             {
@@ -153,12 +153,34 @@ namespace StatuteCity.Core
                 state.W[a] = FixedPoint.Clamp(w, Constants.WeightMin, Constants.WeightMax);
             }
 
-            // 6b. Zone transition: map distortion driven by the signed weight of each zone's axis.
+            // 6b. Zone transition, fixed order (W2 spec 3.3): rule -> map -> economic -> (event, in step 8).
+            // Rule distortion: the representative axis (largest |w|) moves the interpretation strictness of every zone.
+            int ruleAxis = Distortion.RepresentativeAxis(state.W);
+            int ruleDelta = Distortion.RuleDelta(state.W[ruleAxis], Distortion.AxisAmbiguity(state, ruleAxis), bal);
+            for (int z = 0; z < state.Zones.Length; z++)
+            {
+                state.Zones[z].Strictness = FixedPoint.Clamp(state.Zones[z].Strictness + ruleDelta, 0, bal.StrictnessMax);
+            }
+            report.StrictnessDelta = ruleDelta;
+
+            // Map distortion: driven by the signed weight of each zone's axis.
+            report.MapRates = new int[state.Zones.Length];
+            report.EconomicRates = new int[state.Zones.Length];
             for (int z = 0; z < state.Zones.Length; z++)
             {
                 int axis = bal.Zones[z].Axis;
                 int rate = Distortion.MapRate(state.W[axis], bal);
                 state.Zones[z].Indicator = Distortion.ApplyRate(state.Zones[z].Indicator, rate);
+                report.MapRates[z] = rate;
+            }
+
+            // Economic distortion: same zone axes, scaled by the fiscal weight.
+            for (int z = 0; z < state.Zones.Length; z++)
+            {
+                int axis = bal.Zones[z].Axis;
+                int rate = Distortion.EconomicRate(state.W[axis], state.W[bal.FiscalAxis], bal);
+                state.Zones[z].Indicator = Distortion.ApplyRate(state.Zones[z].Indicator, rate);
+                report.EconomicRates[z] = rate;
             }
 
             // 7. Sunset.
@@ -295,6 +317,49 @@ namespace StatuteCity.Core
         public static int MapRate(int w, Balance bal)
         {
             long r = ((long)w * bal.MapCoefficient) / Constants.Scale;
+            return (int)FixedPoint.Clamp(r, -bal.ZoneRateLimit, bal.ZoneRateLimit);
+        }
+
+        /// <summary>
+        /// Rule distortion (W2 spec 3.1): additive change of the interpretation strictness.
+        /// delta = w * RULE * (1000 + ambiguity) / SCALE^2, clipped to [-X, +X]. Ambiguity (0..1000) at most doubles the coefficient.
+        /// </summary>
+        public static int RuleDelta(int w, int ambiguity, Balance bal)
+        {
+            long coef = ((long)bal.RuleCoefficient * (Constants.Scale + ambiguity)) / Constants.Scale;
+            long d = ((long)w * coef) / Constants.Scale;
+            return (int)FixedPoint.Clamp(d, -bal.ZoneRateLimit, bal.ZoneRateLimit);
+        }
+
+        /// <summary>Largest ambiguity among the valid statutes that hit the axis (0 when none).</summary>
+        public static int AxisAmbiguity(GameState state, int axis)
+        {
+            int max = 0;
+            for (int i = 0; i < state.Statutes.Count; i++)
+            {
+                Statute s = state.Statutes[i];
+                if (s.IsValid && s.Axis == axis && s.Ambiguity > max) max = s.Ambiguity;
+            }
+            return max;
+        }
+
+        /// <summary>0 = lax, 1 = standard, 2 = strict (W2 spec 3.1).</summary>
+        public static int Interpretation(int strictness, Balance bal)
+        {
+            if (strictness > bal.StrictAbove) return 2;
+            if (strictness < bal.LaxBelow) return 0;
+            return 1;
+        }
+
+        /// <summary>
+        /// Economic distortion (W2 spec 3.2): rate = w * ECONOMIC / SCALE; with the fiscal weight at or above FiscalHigh the
+        /// rate is multiplied by FiscalHighMul / SCALE (1.5), at or below FiscalLow by FiscalLowMul / SCALE (0.5). Clipped to [-X, +X].
+        /// </summary>
+        public static int EconomicRate(int w, int fiscalW, Balance bal)
+        {
+            long r = ((long)w * bal.EconomicCoefficient) / Constants.Scale;
+            if (fiscalW >= bal.FiscalHigh) r = (r * bal.FiscalHighMul) / Constants.Scale;
+            else if (fiscalW <= bal.FiscalLow) r = (r * bal.FiscalLowMul) / Constants.Scale;
             return (int)FixedPoint.Clamp(r, -bal.ZoneRateLimit, bal.ZoneRateLimit);
         }
 

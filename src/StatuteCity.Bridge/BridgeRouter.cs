@@ -321,8 +321,15 @@ namespace StatuteCity.Bridge
                     .Add("ordinal", e.Ordinal).Add("validCount", e.ValidCount).Add("excess", e.Excess)
                     .Add("representativeAxis", e.RepresentativeAxis).Add("rate", e.Rate).Build());
             }
+            var mapRates = new List<JsonValue>();
+            if (r.MapRates != null) foreach (int m in r.MapRates) mapRates.Add(JsonValue.Int(m));
+            var econRates = new List<JsonValue>();
+            if (r.EconomicRates != null) foreach (int m in r.EconomicRates) econRates.Add(JsonValue.Int(m));
             return new JsonObjectBuilder()
                 .Add("turn", r.Turn)
+                .Add("strictnessDelta", r.StrictnessDelta)
+                .Add("mapRates", JsonValue.Arr(mapRates))
+                .Add("economicRates", JsonValue.Arr(econRates))
                 .Add("rules", JsonValue.Arr(rules))
                 .Add("deltaAxis", JsonValue.Arr(delta))
                 .Add("loopholes", JsonValue.Arr(loopholes))

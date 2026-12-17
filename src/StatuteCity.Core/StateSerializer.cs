@@ -45,6 +45,7 @@ namespace StatuteCity.Core
                     .Add("zoneId", z.ZoneId)
                     .Add("role", z.Role)
                     .Add("indicator", z.Indicator)
+                    .Add("strictness", z.Strictness)
                     .Build());
             }
 
@@ -154,6 +155,7 @@ namespace StatuteCity.Core
                         ZoneId = (int)r.Long(z, "zoneId", 0, Constants.ZoneCount - 1),
                         Role = r.Str(z, "role"),
                         Indicator = r.Long(z, "indicator", 0, long.MaxValue),
+                        Strictness = (int)r.Long(z, "strictness", 0, int.MaxValue),
                     };
                 }
             }

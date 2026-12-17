@@ -377,7 +377,7 @@ namespace StatuteCity.Core.Tests
     public class BridgeBatchTests
     {
         [Fact]
-        public async Task SixBatchScenariosAreGreenThroughTheBridge()
+        public async Task AllBatchScenariosAreGreenThroughTheBridge()
         {
             string host = Path.Combine(AppContext.BaseDirectory, "StatuteCity.BridgeHost.dll");
             Assert.True(File.Exists(host));
@@ -390,7 +390,7 @@ namespace StatuteCity.Core.Tests
             };
             BatchReport report = await BatchRunner.Run(o);
             Assert.True(report.Ok, report.Summary());
-            Assert.Equal(7, report.Scenarios.Count); // 6 in process A + scenario 6 again in process B
+            Assert.Equal(9, report.Scenarios.Count); // 8 in process A + scenario 6 again in process B
             Assert.Equal(2, report.Scenarios.Count(s => s.File == "06-reproducible.json"));
             Assert.Equal("unavailable", report.ScreenshotStatus); // headless host has no graphics device
         }

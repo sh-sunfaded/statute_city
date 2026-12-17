@@ -1,6 +1,6 @@
 # バッチ検査シナリオ
 
-S1仕様書§13・設計書§6のバッチ検査6本。`BatchScenarioTests` がコアを直接呼んで検査し、`StatuteCity.BatchCheck` (S2) が同じファイルを検査ブリッジ経由で流す。判定は両者とも `ScenarioChecker` で行う。`separateProcess: true` のシナリオは別プロセスでもう一度流してハッシュを比べる。
+S1仕様書§13・設計書§6のバッチ検査6本と、W2仕様書 v2.0 §3 で加えた歪み2種の検証2本 (計8本)。`BatchScenarioTests` がコアを直接呼んで検査し、`StatuteCity.BatchCheck` (S2) が同じファイルを検査ブリッジ経由で流す。判定は両者とも `ScenarioChecker` で行う。`separateProcess: true` のシナリオは別プロセスでもう一度流してハッシュを比べる。
 
 | ファイル | 検査 |
 |---|---|
@@ -10,6 +10,8 @@ S1仕様書§13・設計書§6のバッチ検査6本。`BatchScenarioTests` が�
 | `04-sunset.json` | ④サンセット期限切れ |
 | `05-ending.json` | ⑤エンディング分岐 (最近傍の参照点ID) |
 | `06-reproducible.json` | ⑥別プロセス再実行一致 (`separateProcess: true`) |
+| `07-rule-distortion.json` | ⑦ルール歪み: 重みがゾーンの解釈厳格度を動かす。曖昧さで係数が増える |
+| `08-economic-distortion.json` | ⑧経済歪み: 財政軸の重みが+300以上で効果が1.5倍になる |
 
 ## 形式
 
@@ -22,6 +24,7 @@ S1仕様書§13・設計書§6のバッチ検査6本。`BatchScenarioTests` が�
   "expect": {
     "turn": 4, "runEnded": false, "endingId": null, "loopholeCount": 0, "validCount": 5,
     "w": [16個の整数],
+    "strictness": [3ゾーンの解釈厳格度], "indicators": [3ゾーンの指標],
     "statutes": { "s1-1": { "isValid": false, "invalidReason": 2 } },
     "stateHash": "canonical JSONのSHA-256 (小文字16進)"
   }

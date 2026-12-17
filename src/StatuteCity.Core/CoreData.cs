@@ -24,6 +24,17 @@ namespace StatuteCity.Core
         public int LawRearm;
         public int MapCoefficient;
         public int EventCoefficient;
+        public int RuleCoefficient;         // rule distortion (W2 spec 3.1)
+        public int EconomicCoefficient;     // economic distortion (W2 spec 3.2)
+        public int StrictnessInitial;       // interpretation strictness indicator at reset
+        public int StrictnessMax;
+        public int StrictAbove;             // strictness above this reads as "strict"
+        public int LaxBelow;                // strictness below this reads as "lax"
+        public int FiscalAxis;              // axis whose weight scales the economic distortion
+        public int FiscalHigh;              // fiscal weight at or above which the effect is multiplied by FiscalHighMul
+        public int FiscalLow;               // fiscal weight at or below which the effect is multiplied by FiscalLowMul
+        public int FiscalHighMul;           // per SCALE
+        public int FiscalLowMul;            // per SCALE
         public int ZoneRateLimit;       // X: per-application change-rate cap (1000 = 100%)
         public int EventExcessUnit;     // weight-equivalent added per excess statute in the event distortion
         public ZoneConfig[] Zones;
@@ -165,6 +176,29 @@ namespace StatuteCity.Core
             {
                 bal.MapCoefficient = r.Int(dist, "map", 0, 100000);
                 bal.EventCoefficient = r.Int(dist, "event", 0, 100000);
+                bal.RuleCoefficient = r.Int(dist, "rule", 0, 100000);
+                bal.EconomicCoefficient = r.Int(dist, "economic", 0, 100000);
+            }
+            JsonValue rs = r.Obj(root, "ruleStrictness");
+            if (rs != null)
+            {
+                bal.StrictnessInitial = r.Int(rs, "initial", 0, 100000);
+                bal.StrictnessMax = r.Int(rs, "max", 1, 100000);
+                bal.StrictAbove = r.Int(rs, "strictAbove", 0, 100000);
+                bal.LaxBelow = r.Int(rs, "laxBelow", 0, 100000);
+                if (r.Error == null && (bal.StrictnessInitial > bal.StrictnessMax || bal.LaxBelow > bal.StrictAbove || bal.StrictAbove > bal.StrictnessMax))
+                {
+                    r.Fail("ruleStrictness must satisfy initial <= max, laxBelow <= strictAbove <= max");
+                }
+            }
+            JsonValue eco = r.Obj(root, "economic");
+            if (eco != null)
+            {
+                bal.FiscalAxis = r.Int(eco, "fiscalAxis", 0, Constants.AxisCount - 1);
+                bal.FiscalHigh = r.Int(eco, "fiscalHigh", Constants.WeightMin, Constants.WeightMax);
+                bal.FiscalLow = r.Int(eco, "fiscalLow", Constants.WeightMin, Constants.WeightMax);
+                bal.FiscalHighMul = r.Int(eco, "fiscalHighMul", 0, 100000);
+                bal.FiscalLowMul = r.Int(eco, "fiscalLowMul", 0, 100000);
             }
             JsonValue zones = r.Arr(root, "zones");
             if (zones != null)

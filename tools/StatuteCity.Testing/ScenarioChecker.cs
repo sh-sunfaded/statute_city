@@ -37,6 +37,10 @@ namespace StatuteCity.Testing
                     case "validCount":
                         Compare(errors, m.Key, m.Value, JsonValue.Int(ValidCount(state)));
                         break;
+                    case "indicators":
+                    case "strictness":
+                        Compare(errors, m.Key, m.Value, ZoneField(state, m.Key == "indicators" ? "indicator" : "strictness"));
+                        break;
                     case "stateHash":
                         Compare(errors, m.Key, m.Value, JsonValue.Str(Hash(state)));
                         break;
@@ -49,6 +53,18 @@ namespace StatuteCity.Testing
                 }
             }
             return errors;
+        }
+
+        /// <summary>The given field of every zone, as an array in zone order.</summary>
+        private static JsonValue ZoneField(JsonValue state, string field)
+        {
+            var items = new List<JsonValue>();
+            JsonValue zones = state.Get("zones");
+            if (zones != null && zones.Kind == JsonKind.Array)
+            {
+                foreach (var z in zones.Items) items.Add(z.Get(field) ?? JsonValue.Int(0));
+            }
+            return JsonValue.Arr(items);
         }
 
         public static string Hash(JsonValue state)

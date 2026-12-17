@@ -31,9 +31,9 @@ namespace StatuteCity.Core.Tests
         }
 
         [Fact]
-        public void ThereAreSixScenarios()
+        public void ThereAreEightScenarios()
         {
-            Assert.Equal(6, Files().Count());
+            Assert.Equal(8, Files().Count());
         }
 
         [Theory]
