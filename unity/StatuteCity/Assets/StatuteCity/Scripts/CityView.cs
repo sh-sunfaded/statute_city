@@ -9,6 +9,11 @@ namespace StatuteCity.Game
     /// and sixteen weight bars (green positive, red negative). Uses meshes and TextMesh instead of OnGUI so that
     /// Camera.Render captures it. Labels are ASCII because the built-in font has no Japanese glyphs.
     /// Reads the session only on the main thread, and only when its revision changes.
+    ///
+    /// Layout (landscape): the camera shows the safe area minus the narration strip (UiMetrics); the scene is laid out in
+    /// world units with 5.4 units from the centre to the top and bottom, tiles and the status on top, the sixteen bars below,
+    /// and it grows its vertical extent when the viewport is too narrow for the bars. Quads are plain meshes: the primitive
+    /// factory would add a MeshCollider, and the physics module is not in the build.
     /// </summary>
     public sealed class CityView : MonoBehaviour
     {
@@ -22,6 +27,8 @@ namespace StatuteCity.Game
         private readonly Renderer[] _zones = new Renderer[Constants.ZoneCount];
         private readonly TextMesh[] _zoneLabels = new TextMesh[Constants.ZoneCount];
         private TextMesh _status;
+        private Mesh _quadMesh;
+        private int _screenSignature;
 
         public Camera Camera { get; private set; }
 
@@ -41,7 +48,6 @@ namespace StatuteCity.Game
                 go.tag = "MainCamera";
             }
             Camera.orthographic = true;
-            Camera.orthographicSize = 5.4f;
             Camera.transform.position = new Vector3(0f, 0f, -10f);
             Camera.clearFlags = CameraClearFlags.SolidColor;
             Camera.backgroundColor = new Color(0.08f, 0.09f, 0.12f);
@@ -52,24 +58,48 @@ namespace StatuteCity.Game
 
             for (int z = 0; z < Constants.ZoneCount; z++)
             {
-                var q = Quad("Zone" + z, new Vector3(-6f + z * 3.2f, 2.3f, 0f), new Vector3(2.8f, 2.8f, 1f));
+                float x = TileX0 + z * TileStep;
+                var q = Quad("Zone" + z, new Vector3(x, 2.1f, 0f), new Vector3(2.6f, 2.6f, 1f));
                 _zones[z] = q.GetComponent<Renderer>();
-                _zoneLabels[z] = Label(new Vector3(-6f + z * 3.2f, 0.5f, 0f), 0.12f);
+                _zoneLabels[z] = Label(new Vector3(x, 0.45f, 0f), 0.06f);
             }
             for (int a = 0; a < Constants.AxisCount; a++)
             {
-                float x = -7.2f + a * 0.96f;
-                var bar = Quad("Axis" + a, new Vector3(x, -3f, 0f), new Vector3(0.7f, 0.01f, 1f));
+                float x = (a - 7.5f) * BarStep;
+                var bar = Quad("Axis" + a, new Vector3(x, BarBase, 0f), new Vector3(0.7f, 0.01f, 1f));
                 _bars[a] = bar.transform;
                 _barRenderers[a] = bar.GetComponent<Renderer>();
-                Label(new Vector3(x, -4.9f, 0f), 0.08f).text = (a + 1).ToString();
+                Label(new Vector3(x, -4.6f, 0f), 0.05f).text = (a + 1).ToString();
             }
-            _status = Label(new Vector3(4.2f, 3.5f, 0f), 0.1f);
+            _status = Label(new Vector3(StatusX, 3.4f, 0f), 0.07f);
             _status.anchor = TextAnchor.UpperLeft;
+            FitCamera();
+        }
+
+        // World layout (see the class comment).
+        private const float HalfHeight = 5.4f;
+        private const float TileX0 = -5.0f;
+        private const float TileStep = 3.3f;
+        private const float StatusX = 4.3f;
+        private const float BarStep = 1.0f;
+        private const float BarBase = -2.4f;
+        private const float BarAmplitude = 1.8f;
+        private const float HalfWidth = 8.4f;   // the bars and their labels, plus a margin
+
+        /// <summary>Points the camera at the safe area minus the narration strip and sizes it so the whole layout fits.</summary>
+        private void FitCamera()
+        {
+            _screenSignature = UiMetrics.Signature;
+            Rect view = UiMetrics.WorldViewport;
+            Camera.rect = view;
+            float aspect = Mathf.Max(0.1f, view.width * Screen.width / Mathf.Max(1f, view.height * Screen.height));
+            // Wide: the height decides. Narrow: grow the height until the width fits.
+            Camera.orthographicSize = Mathf.Max(HalfHeight, HalfWidth / aspect);
         }
 
         private void Update()
         {
+            if (_screenSignature != UiMetrics.Signature) FitCamera();   // rotation, window resize, safe area change
             if (_session == null || _session.Revision == _drawnRevision) return;
             _drawnRevision = _session.Revision;
             GameState s = _session.State;
@@ -87,9 +117,9 @@ namespace StatuteCity.Game
             }
             for (int a = 0; a < Constants.AxisCount; a++)
             {
-                float h = s.W[a] / 1000f * 2.5f; // presentation only: floats never flow back into the core
+                float h = s.W[a] / 1000f * BarAmplitude; // presentation only: floats never flow back into the core
                 _bars[a].localScale = new Vector3(0.7f, Mathf.Max(0.01f, Mathf.Abs(h)), 1f);
-                _bars[a].localPosition = new Vector3(_bars[a].localPosition.x, -3f + h / 2f, 0f);
+                _bars[a].localPosition = new Vector3(_bars[a].localPosition.x, BarBase + h / 2f, 0f);
                 _barRenderers[a].material.color = s.W[a] >= 0 ? new Color(0.3f, 0.8f, 0.4f) : new Color(0.9f, 0.3f, 0.3f);
             }
             _status.text = "seed " + s.Seed + "\nturn " + s.Turn + "\nstatutes " + s.ValidStatuteCount() + "/" + s.Statutes.Count +
@@ -98,12 +128,20 @@ namespace StatuteCity.Game
 
         private GameObject Quad(string name, Vector3 pos, Vector3 scale)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            go.name = name;
+            if (_quadMesh == null)
+            {
+                _quadMesh = new Mesh { name = "Quad" };
+                _quadMesh.vertices = new[] { new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f), new Vector3(0.5f, 0.5f, 0f) };
+                _quadMesh.triangles = new[] { 0, 2, 1, 2, 3, 1 };   // facing the camera on -z
+                _quadMesh.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f) };
+                _quadMesh.RecalculateBounds();
+            }
+            var go = new GameObject(name);
             go.transform.SetParent(transform, false);
             go.transform.localPosition = pos;
             go.transform.localScale = scale;
-            go.GetComponent<Renderer>().material = _material;
+            go.AddComponent<MeshFilter>().sharedMesh = _quadMesh;
+            go.AddComponent<MeshRenderer>().material = _material;
             return go;
         }
 

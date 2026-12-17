@@ -43,11 +43,13 @@ namespace StatuteCity.Game
 
             var rt = RenderTexture.GetTemporary(_width, _height, 24, RenderTextureFormat.ARGB32);
             RenderTexture prevTarget = cam.targetTexture;
+            Rect prevRect = cam.rect;   // the view leaves the safe-area margins and the narration strip out; a capture shows the whole picture
             RenderTexture prevActive = RenderTexture.active;
             var tex = new Texture2D(_width, _height, TextureFormat.RGB24, false);
             try
             {
                 cam.targetTexture = rt;
+                cam.rect = new Rect(0f, 0f, 1f, 1f);
                 cam.Render();
                 RenderTexture.active = rt;
                 tex.ReadPixels(new Rect(0, 0, _width, _height), 0, 0);
@@ -63,6 +65,7 @@ namespace StatuteCity.Game
             finally
             {
                 cam.targetTexture = prevTarget;
+                cam.rect = prevRect;
                 RenderTexture.active = prevActive;
                 RenderTexture.ReleaseTemporary(rt);
                 UnityEngine.Object.Destroy(tex);
