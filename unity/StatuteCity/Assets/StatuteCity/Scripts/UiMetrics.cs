@@ -14,11 +14,43 @@ namespace StatuteCity.Game
         public const float NarrationHeight = 88f;
         public const float Margin = 8f;
 
+        private static int _virtualWidth, _virtualHeight;
+        private static float _virtualScale;
+
+        /// <summary>
+        /// Lays the UI out for a fixed screen instead of the real one. Used in -batchmode, where the player has no window
+        /// (Screen reports 640x480) and the camera renders into a texture of this size so /screenshot shows the real layout.
+        /// A scale of 0 means the desktop rule (height / 720).
+        /// </summary>
+        public static void UseVirtualScreen(int width, int height, float scale)
+        {
+            _virtualWidth = Mathf.Max(1, width);
+            _virtualHeight = Mathf.Max(1, height);
+            _virtualScale = scale;
+        }
+
+        public static bool HasVirtualScreen
+        {
+            get { return _virtualWidth > 0; }
+        }
+
+        /// <summary>Width of the screen the UI is laid out for, in pixels (the real screen unless a virtual one is set).</summary>
+        public static int ScreenWidth
+        {
+            get { return _virtualWidth > 0 ? _virtualWidth : Screen.width; }
+        }
+
+        public static int ScreenHeight
+        {
+            get { return _virtualHeight > 0 ? _virtualHeight : Screen.height; }
+        }
+
         /// <summary>Pixels per logical unit: dp on a phone (160 dpi = 1), height / 720 elsewhere. Never below 1.</summary>
         public static float Scale
         {
             get
             {
+                if (_virtualWidth > 0) return _virtualScale > 0f ? _virtualScale : Mathf.Clamp(_virtualHeight / 720f, 1f, 4f);
                 bool phone = Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer;
                 float s = phone && Screen.dpi > 0f ? Screen.dpi / 160f : Screen.height / 720f;
                 return Mathf.Clamp(s, 1f, 4f);
@@ -30,6 +62,7 @@ namespace StatuteCity.Game
         {
             get
             {
+                if (_virtualWidth > 0) return new Rect(0f, 0f, _virtualWidth, _virtualHeight);
                 Rect r = Screen.safeArea;
                 if (r.width <= 0f || r.height <= 0f) r = new Rect(0f, 0f, Screen.width, Screen.height);
                 return r;
@@ -43,7 +76,7 @@ namespace StatuteCity.Game
             {
                 Rect r = SafeAreaPx;
                 float s = Scale;
-                return new Rect(r.x / s, (Screen.height - r.yMax) / s, r.width / s, r.height / s);
+                return new Rect(r.x / s, (ScreenHeight - r.yMax) / s, r.width / s, r.height / s);
             }
         }
 
@@ -61,7 +94,7 @@ namespace StatuteCity.Game
                 Rect r = SafeAreaPx;
                 float band = BottomBandPx;
                 if (band > r.height * 0.4f) band = r.height * 0.4f;   // a tiny window still shows something
-                return new Rect(r.x / Screen.width, (r.y + band) / Screen.height, r.width / Screen.width, (r.height - band) / Screen.height);
+                return new Rect(r.x / ScreenWidth, (r.y + band) / ScreenHeight, r.width / ScreenWidth, (r.height - band) / ScreenHeight);
             }
         }
 
@@ -73,7 +106,7 @@ namespace StatuteCity.Game
                 Rect r = SafeAreaPx;
                 unchecked
                 {
-                    int h = Screen.width * 31 + Screen.height;
+                    int h = ScreenWidth * 31 + ScreenHeight;
                     h = h * 31 + (int)r.x;
                     h = h * 31 + (int)r.y;
                     h = h * 31 + (int)r.width;

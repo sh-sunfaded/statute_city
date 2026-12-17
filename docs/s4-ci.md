@@ -16,9 +16,10 @@
 | `core` | セルフホスト `[self-hosted, linux]` | `dotnet test` (182 件) |
 | `unity-linux` | セルフホスト `[self-hosted, linux, unity]` | `run-checks.sh linux` (Mono) |
 | `unity-linux-il2cpp` | セルフホスト `[self-hosted, linux, unity]` | `run-checks.sh linux-il2cpp` (Android と同じバックエンド) |
+| `unity-linux-release` | セルフホスト `[self-hosted, linux, unity]` | `run-checks.sh linux-release` (開発ビルドでないプレイヤー。stripEngineCode 0 のまま uGUI の机が描かれることをスクショで見る。UI設計書 §9) |
 | `unity-windows` | セルフホスト `[self-hosted, windows, unity]` | `run-checks.sh windows` |
 
-Unity の3ジョブは `core` が通ってから動く。成果物 (`batch-report-<target>`) にはバッチ検査のレポート (`batch-report.json`)、ログ、スクショ (取り出せたとき) が入り、失敗しても添付される。
+Unity の4ジョブは `core` が通ってから動く。成果物 (`batch-report-<target>`) にはバッチ検査のレポート (`batch-report.json`)、ログ、スクショ (取り出せたとき) が入り、失敗しても添付される。
 
 ## アサート
 
@@ -28,7 +29,7 @@ Unity の3ジョブは `core` が通ってから動く。成果物 (`batch-repor
 - 1: ビルドの失敗、検査の失敗、レポートが ok でない。
 - 2: 使い方の誤り。
 
-`-nographics` は付けない (スクショが 503 になる)。
+`-nographics` は付けない (スクショが 503 になる)。`-batchmode` のプレイヤーは窓を持たないので、机は仮想画面 1280x720 に描かれ、スクショもその大きさになる (`docs/ui-desk.md`)。
 
 ## ランナーの準備 (セルフホスト)
 
@@ -44,7 +45,7 @@ Unity の3ジョブは `core` が通ってから動く。成果物 (`batch-repor
 ## 手元で同じものを動かす
 
 ```
-UNITY=/path/to/Unity scripts/ci/run-checks.sh linux          # または linux-il2cpp / windows
+UNITY=/path/to/Unity scripts/ci/run-checks.sh linux          # または linux-release / linux-il2cpp / windows
 ```
 
 任意の環境変数: `UNITY_WRAPPER` (エディタを起動するコマンドの前置き)、`PLAYER_WRAPPER` (プレイヤーの前置き。Linux 上で Windows のプレイヤーを動かすなら `wine`)、`OUT_DIR`。
@@ -68,5 +69,5 @@ UNITY=... UNITY_WRAPPER="$FHS" PLAYER_WRAPPER=wine scripts/ci/run-checks.sh wind
 
 ## 未確認のこと
 
-- **Unity の3ジョブは GitHub Actions 上では未実行。** このリポジトリにはまだセルフホストランナーが登録されておらず、ジョブは待機のままになる。DoD の「main への push でパイプライン全緑」は、ランナーを登録して一度動かすまで満たしていない。
+- **Unity の4ジョブは GitHub Actions 上では未実行。** このリポジトリにはまだセルフホストランナーが登録されておらず、ジョブは待機のままになる。DoD の「main への push でパイプライン全緑」は、ランナーを登録して一度動かすまで満たしていない。
 - Windows 実機のランナーでの動作 (Git Bash 上のスクリプト、`Unity.exe` のパス、スクショの取り出し)。

@@ -8,18 +8,16 @@ using UnityEngine;
 namespace StatuteCity.Game
 {
     /// <summary>
-    /// The player-facing side of the SLM layer (IMGUI): a settings screen for the player's own Gemini API key (W2 spec 2.6),
-    /// the latest narration of the city, and the toast shown when the model could not answer and a template sentence was
-    /// used instead (W2 spec 2.5: a toast, never an error dialog).
+    /// The player-facing side of the SLM layer. It asks the SLM service for a description after the game state changes and
+    /// hands the latest narration and the offline toast (W2 spec 2.5) to the desk (DeskView: the newspaper and a paper toast,
+    /// uGUI, UI spec §8). The settings screen stays IMGUI (UI spec §8 allows it): the player's own Gemini API key (W2 spec 2.6)
+    /// and the desk's display settings (reduce motion, text size 1 / 1.15 / 1.3, layout).
     ///
-    /// It only asks the SLM service for a description after the game state changes; the answer is advice for the eye and
-    /// never goes back into the game. Nothing here reads or writes the key except SlmKeyStore, and the key is never logged.
-    /// IMGUI is not captured by Camera.Render, so /screenshot does not show this panel.
+    /// The narration is advice for the eye and never goes back into the game. Nothing here reads or writes the key except
+    /// SlmKeyStore, and the key is never logged. IMGUI is not captured by Camera.Render, so /screenshot does not show settings.
     /// </summary>
     public sealed class SlmPanel : MonoBehaviour
     {
-        private const float ToastSeconds = 4f;
-
         private BridgeSession _session;
         private SlmService _service;
         private CoreData _data;
@@ -28,12 +26,13 @@ namespace StatuteCity.Game
         // Written by the service's worker threads, read on the main thread.
         private readonly object _gate = new object();
         private string _narration = "";
+        private bool _narrationFromModel;
         private bool _toastPending;
+        private bool _toastReady;
 
         private int _seenRevision = -1;
         private bool _dirty;
         private int _busy;
-        private float _toastUntil;
 
         private bool _keyboardUp;
         private TouchScreenKeyboard _keyboard;   // phones only: the system keyboard, opened by us so that its text is always current
@@ -43,7 +42,7 @@ namespace StatuteCity.Game
 
         private Font _font;
         private bool _japanese;
-        private GUIStyle _label, _box, _button, _field, _toast, _narrationStyle;
+        private GUIStyle _label, _box, _button, _field, _selected;
         private int _styleHeight;
 
         public void Bind(BridgeSession session, SlmService service, SwitchableGeminiProvider provider)
@@ -67,7 +66,11 @@ namespace StatuteCity.Game
         {
             lock (_gate)
             {
-                if (string.Equals(o.Kind, SlmKinds.Narrate, StringComparison.Ordinal)) _narration = o.Text;
+                if (string.Equals(o.Kind, SlmKinds.Narrate, StringComparison.Ordinal))
+                {
+                    _narration = o.Text ?? "";
+                    _narrationFromModel = string.Equals(o.Source, SlmSources.Primary, StringComparison.Ordinal) && _provider != null && _provider.HasKey;
+                }
                 // A template answer is only worth a notice when the player had set a key (otherwise templates are expected).
                 if (string.Equals(o.Source, SlmSources.Fallback, StringComparison.Ordinal) && _provider != null && _provider.HasKey) _toastPending = true;
             }
@@ -88,7 +91,7 @@ namespace StatuteCity.Game
                 if (_toastPending)
                 {
                     _toastPending = false;
-                    _toastUntil = Time.realtimeSinceStartup + ToastSeconds;
+                    _toastReady = true;
                 }
             }
             if (_session.Revision != _seenRevision)
@@ -104,32 +107,46 @@ namespace StatuteCity.Game
             }
         }
 
+        /// <summary>The latest narration (empty until the first answer). Main thread.</summary>
+        public string Narration
+        {
+            get { lock (_gate) return _narration; }
+        }
+
+        /// <summary>True when the latest narration came from the player's model, false for a template sentence.</summary>
+        public bool NarrationFromModel
+        {
+            get { lock (_gate) return _narrationFromModel; }
+        }
+
+        /// <summary>True once per fallback that deserves the offline toast; the desk shows it.</summary>
+        public bool TakeToast()
+        {
+            if (!_toastReady) return false;
+            _toastReady = false;
+            return true;
+        }
+
+        public bool SettingsOpen
+        {
+            get { return _open; }
+        }
+
+        /// <summary>Opened from the desk's header (the settings button is uGUI now).</summary>
+        public void ToggleSettings()
+        {
+            _open = !_open;
+            _status = "";
+            if (!_open) { CloseKeyboard(); _keyInput = ""; }
+        }
+
         private void OnGUI()
         {
-            if (_session == null) return;
+            if (_session == null || !_open) return;
             EnsureStyles();
             float s = UiMetrics.Scale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1f));
-            Rect safe = UiMetrics.SafeAreaLogical;   // logical units, origin at the top left
-
-            string narration;
-            lock (_gate) narration = _narration;
-            float stripTop = safe.yMax - UiMetrics.NarrationHeight - UiMetrics.Margin;
-            if (narration.Length > 0)
-            {
-                GUI.Box(new Rect(safe.x + UiMetrics.Margin, stripTop, safe.width - UiMetrics.Margin * 2f, UiMetrics.NarrationHeight), narration, _narrationStyle);
-            }
-
-            // 48 x 96 logical units is about the smallest comfortable touch target.
-            if (GUI.Button(new Rect(safe.xMax - 104f, safe.y + UiMetrics.Margin, 96f, 48f), T("設定", "Settings"), _button)) { _open = !_open; _status = ""; }
-            if (_open) DrawSettings(safe);
-            if (Time.realtimeSinceStartup < _toastUntil)
-            {
-                float tw = Mathf.Min(440f, safe.width - 32f);
-                var tr = new Rect(safe.center.x - tw / 2f, stripTop - 52f, tw, 44f);
-                Solid(tr);
-                GUI.Box(tr, T("助言: オフラインのため定型文", "Advice: offline, template text shown"), _toast);
-            }
+            DrawSettings(UiMetrics.SafeAreaLogical);   // logical units, origin at the top left
         }
 
         private void DrawSettings(Rect safe)
@@ -137,9 +154,9 @@ namespace StatuteCity.Game
             // Anchored to the top of the safe area: the on-screen keyboard comes up from the bottom and must not cover the field.
             // While the keyboard is up (it takes most of a landscape phone screen) only the field and the buttons are shown,
             // in the strip above the keyboard, so that the player can see what is being typed.
-            float w = Mathf.Min(520f, safe.width - 32f);
-            float h = Mathf.Min(300f, safe.height - UiMetrics.NarrationHeight - 80f);
-            var r = new Rect(safe.center.x - w / 2f, safe.y + UiMetrics.Margin + 56f, w, Mathf.Max(220f, h));
+            float w = Mathf.Min(560f, safe.width - 32f);
+            float h = Mathf.Min(420f, safe.height - 64f);
+            var r = new Rect(safe.center.x - w / 2f, safe.y + UiMetrics.Margin + 52f, w, Mathf.Max(220f, h));
             if (_keyboardUp) r = new Rect(safe.center.x - w / 2f, safe.y + 2f, w, 128f);
             Solid(r);
             GUI.Box(r, _keyboardUp ? "" : T("設定", "Settings"), _box);
@@ -181,18 +198,50 @@ namespace StatuteCity.Game
             if (GUILayout.Button(T("閉じる", "Close"), _button, GUILayout.Height(buttonH))) { _open = false; CloseKeyboard(); _keyInput = ""; }
             GUILayout.EndHorizontal();
             if (_keyboardUp) { GUILayout.EndArea(); return; }
-            GUILayout.Space(6f);
+            GUILayout.Space(4f);
             GUILayout.Label(T("キー: ", "Key: ") + (_provider != null && _provider.HasKey ? T("設定済み", "set") : T("未設定 (定型文で動作)", "not set (template text)")), _label);
             if (_status.Length > 0) GUILayout.Label(_status, _label);
             GUILayout.Label(T("キーはこの端末の PlayerPrefs にだけ保存され、ゲームの記録やログには残りません。", "The key is kept only in this device's PlayerPrefs, never in game records or logs."), _label);
+            DrawDisplaySettings(buttonH);
             GUILayout.EndArea();
+        }
+
+        /// <summary>Display settings of the desk (UI spec §4/§6): reduce motion, text size, layout. Saved in PlayerPrefs.</summary>
+        private void DrawDisplaySettings(float buttonH)
+        {
+            // two compact rows so that the whole dialog fits a landscape phone (about 375 logical units high)
+            float rowH = Mathf.Min(buttonH, 44f);
+            GUILayout.Space(6f);
+            GUILayout.BeginHorizontal();
+            bool reduce = Ui.UiSettings.ReduceMotion;
+            if (GUILayout.Button(T("動きを減らす: ", "Reduce motion: ") + (reduce ? T("入", "on") : T("切", "off")), reduce ? _selected : _button, GUILayout.Height(rowH)))
+            {
+                Ui.UiSettings.ReduceMotion = !reduce;
+            }
+            GUILayout.Label(T("文字", "Text"), _label, GUILayout.Width(40f), GUILayout.Height(rowH));
+            string[] scales = { "1", "1.15", "1.3" };
+            for (int i = 0; i < scales.Length; i++)
+            {
+                bool on = Ui.UiSettings.TextScaleIndex == i;
+                if (GUILayout.Button((on ? "● " : "") + scales[i], on ? _selected : _button, GUILayout.Height(rowH))) Ui.UiSettings.TextScaleIndex = i;
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(T("配置", "Layout"), _label, GUILayout.Width(40f), GUILayout.Height(rowH));
+            string[] layouts = { T("自動", "Auto"), T("3列", "3 col"), T("2列", "2 col"), T("1列", "1 col") };
+            for (int i = 0; i < layouts.Length; i++)
+            {
+                bool on = (int)Ui.UiSettings.Layout == i;
+                if (GUILayout.Button((on ? "● " : "") + layouts[i], on ? _selected : _button, GUILayout.Height(rowH))) Ui.UiSettings.Layout = (Ui.DeskLayoutMode)i;
+            }
+            GUILayout.EndHorizontal();
         }
 
         /// <summary>IMGUI boxes are translucent; panels that sit over the scene need a solid background.</summary>
         private static void Solid(Rect r)
         {
             Color old = GUI.color;
-            GUI.color = new Color(0.07f, 0.08f, 0.11f, 1f);
+            GUI.color = new Color(0.231f, 0.165f, 0.102f, 1f);   // the desk colour #3B2A1A
             GUI.DrawTexture(r, Texture2D.whiteTexture);
             GUI.color = old;
         }
@@ -236,8 +285,8 @@ namespace StatuteCity.Game
             _box = new GUIStyle(GUI.skin.box) { font = _font, fontSize = 16, alignment = TextAnchor.UpperCenter };
             _button = new GUIStyle(GUI.skin.button) { font = _font, fontSize = 15 };
             _field = new GUIStyle(GUI.skin.textField) { font = _font, fontSize = 16, alignment = TextAnchor.MiddleLeft };
-            _toast = new GUIStyle(GUI.skin.box) { font = _font, fontSize = 16, alignment = TextAnchor.MiddleCenter };
-            _narrationStyle = new GUIStyle(GUI.skin.box) { font = _font, fontSize = 14, wordWrap = true, alignment = TextAnchor.MiddleLeft };
+            _selected = new GUIStyle(_button) { fontStyle = FontStyle.Bold };
+            _selected.normal.textColor = new Color(0.91f, 0.86f, 0.75f);
         }
     }
 }

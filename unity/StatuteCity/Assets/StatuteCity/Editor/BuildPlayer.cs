@@ -28,6 +28,15 @@ namespace StatuteCity.EditorTools
             Build(BuildTarget.StandaloneWindows64, "Build/Windows/StatuteCity.exe");
         }
 
+        /// <summary>
+        /// Release (non-development) Linux player, to check that the uGUI desk is drawn in a release build too (UI spec §8/§9;
+        /// stripEngineCode stays 0). The bridge still starts under -batchmode, so the batch check and /screenshot work.
+        /// </summary>
+        public static void BuildLinuxRelease()
+        {
+            Build(BuildTarget.StandaloneLinux64, "Build/LinuxRelease/StatuteCity.x86_64", ScriptingImplementation.Mono2x, BuildOptions.None);
+        }
+
         /// <summary>Same as BuildLinux but with the IL2CPP scripting backend (the Android build uses IL2CPP).</summary>
         public static void BuildLinuxIl2cpp()
         {
@@ -99,6 +108,7 @@ namespace StatuteCity.EditorTools
         private static void Build(BuildTarget target, string output, ScriptingImplementation backend = ScriptingImplementation.Mono2x, BuildOptions options = BuildOptions.Development)
         {
             EnsureScene();
+            UiAssetSetup.Ensure();   // TMP essentials, Japanese font assets, texture settings of the desk UI
             // Pinned per build so that the result does not depend on what the project settings happen to hold.
             var group = target == BuildTarget.Android ? NamedBuildTarget.Android : NamedBuildTarget.Standalone;
             PlayerSettings.SetScriptingBackend(group, backend);

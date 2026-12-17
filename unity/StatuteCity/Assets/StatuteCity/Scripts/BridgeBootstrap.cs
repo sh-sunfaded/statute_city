@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using StatuteCity.Bridge;
 using StatuteCity.Core;
+using StatuteCity.Game.Ui;
 using StatuteCity.Slm;
 using UnityEngine;
 
@@ -20,7 +21,8 @@ namespace StatuteCity.Game
     ///   -bridgeSeed N       seed before the first /reset (default 0)
     ///   -screenshotDir DIR  /screenshot output (default: Application.persistentDataPath/screenshots)
     ///   -slmMock            ignore a saved Gemini key and answer from templates only
-    /// The player-facing SLM panel (settings, narration, offline toast) is SlmPanel; it is IMGUI and not part of /screenshot.
+    /// The desk (DeskView, uGUI on a Screen Space - Camera canvas) is what /screenshot captures. The settings dialog of SlmPanel
+    /// is IMGUI and not part of /screenshot.
     /// Headless batch run: ./StatuteCity.x86_64 -batchmode -logFile - -bridgeJson /tmp/bridge.json
     /// (do not pass -nographics if /screenshot is needed).
     /// </summary>
@@ -50,7 +52,7 @@ namespace StatuteCity.Game
             }
 
             var dispatcher = gameObject.AddComponent<MainThreadDispatcher>();
-            var view = gameObject.AddComponent<CityView>();
+            var view = gameObject.AddComponent<DeskView>();
 
             var options = new BridgeOptions
             {
@@ -84,15 +86,15 @@ namespace StatuteCity.Game
             {
                 // Without the bridge the game still owns a session; the UI (later stages) drives it directly.
                 var session = new BridgeSession(engine.Value, options.InitialSeed);
-                view.Bind(session);
                 panel.Bind(session, new SlmService(options.SlmProvider ?? template, template, options.SlmTimeoutMs), slmProvider);
+                view.Bind(session, panel);
                 return;
             }
 
             _server = new BridgeServer(engine.Value, options);
             _server.Log.LineWritten += line => Debug.Log("[StatuteCity.Bridge] " + line);
-            view.Bind(_server.Session);
             panel.Bind(_server.Session, _server.Slm, slmProvider);
+            view.Bind(_server.Session, panel);
             var started = _server.Start(dispatcher, new UnityScreenshotProvider(dispatcher, () => view.Camera));
             if (!started.IsOk)
             {
