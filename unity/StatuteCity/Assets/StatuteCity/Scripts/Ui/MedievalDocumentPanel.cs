@@ -9,8 +9,9 @@ namespace StatuteCity.Game.Ui
 {
     /// <summary>
     /// Medieval statute input / RIA preview. D11 is inherited from the legacy desk: one line is one statute, the leading
-    /// middle dot is inserted automatically, dots are stripped before submission, and the total is limited to 50 code points
-    /// including dots. It uses only the production medieval core data for preview; it never changes the state.
+    /// middle dot is inserted automatically, dots are stripped before submission, and each statute line is limited to 50
+    /// Unicode code points including its leading dot. It uses only the production medieval core data for preview; it never
+    /// changes the state.
     /// </summary>
     public sealed class MedievalDocumentPanel
     {
@@ -28,6 +29,7 @@ namespace StatuteCity.Game.Ui
         private bool _fixing;
         private bool _runEnded;
         private int _lastValidCount;
+        private int _counterCaret = 1;
 
         public MedievalDocumentPanel(Transform parent, MedievalCoreData data, Func<List<string>, string> submit, Func<int> turn)
         {
@@ -80,7 +82,9 @@ namespace StatuteCity.Game.Ui
             _input.pointSize = UiTheme.StatuteInputSize * UiSettings.TextScale;
             _input.onValueChanged.AddListener(_ => OnInputChanged());
             _input.SetTextWithoutNotify("・");
+            _input.stringPosition = 1;
             _input.caretPosition = 1;
+            _counterCaret = 1;
 
             _counter = UiFactory.Text("Counter", c, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft);
             _counter.textWrappingMode = TextWrappingModes.Normal;
@@ -99,16 +103,18 @@ namespace StatuteCity.Game.Ui
         {
             if (_fixing) return;
             string text = _input.text ?? "";
-            int caret = _input.stringPosition;
+            int caret = _input.isFocused ? _input.stringPosition : text.Length;
             string fixedText = DocumentPanel.EnsureDots(text, caret, out int newCaret);
             if (!string.Equals(fixedText, text, StringComparison.Ordinal))
             {
                 _fixing = true;
                 _input.SetTextWithoutNotify(fixedText);
+                _input.stringPosition = Mathf.Clamp(newCaret, 0, fixedText.Length);
                 _input.caretPosition = Mathf.Clamp(newCaret, 0, fixedText.Length);
                 _fixing = false;
             }
-            RefreshPreview();
+            _counterCaret = Mathf.Clamp(caret, 0, fixedText.Length);
+            Refresh(null);
         }
 
         public void SetText(string text)
@@ -116,9 +122,12 @@ namespace StatuteCity.Game.Ui
             if (_input == null) return;
             _fixing = true;
             _input.SetTextWithoutNotify(DocumentPanel.EnsureDots(text ?? "", (text ?? "").Length, out int caret));
+            int clamped = Mathf.Clamp(caret, 0, _input.text.Length);
+            _input.stringPosition = clamped;
             _input.caretPosition = Mathf.Clamp(caret, 0, _input.text.Length);
+            _counterCaret = clamped;
             _fixing = false;
-            RefreshPreview();
+            Refresh(null);
         }
 
         public void Submit()
@@ -140,11 +149,14 @@ namespace StatuteCity.Game.Ui
                 Message(MedievalUiText.Loc("medieval.doc.empty", "Enter at least one statute."));
                 return;
             }
-            int chars = SlmValidator.CodePointCount(raw.TrimEnd('\n'));
-            if (chars > MaxChars)
+            var shown = DisplayLines(raw);
+            for (int i = 0; i < shown.Count; i++)
             {
-                Message(MedievalUiText.FormatCount("medieval.doc.over", "At most {0} characters including dots.", MaxChars));
-                return;
+                if (SlmValidator.CodePointCount(shown[i]) > MaxChars)
+                {
+                    Message(MedievalUiText.FormatCount("medieval.doc.over", "Article {0}: at most {1} characters including the dot.", i + 1, MaxChars));
+                    return;
+                }
             }
             string error = _submit == null ? "no submit handler" : _submit(bodies);
             if (!string.IsNullOrEmpty(error))
@@ -177,12 +189,64 @@ namespace StatuteCity.Game.Ui
 
         private void Refresh(JsonValue pub)
         {
-            int chars = _input == null ? 0 : SlmValidator.CodePointCount((_input.text ?? "").TrimEnd('\n'));
+            if (_input == null || _counter == null) return;
+            string raw = _input.text ?? "";
+            int caret = Mathf.Clamp(_counterCaret, 0, raw.Length);
+            int lineChars = SlmValidator.CodePointCount(CurrentLine(raw, caret).Trim());
+            int remaining = Mathf.Max(0, MaxChars - lineChars);
+            int over = Mathf.Max(0, lineChars - MaxChars);
+            string status = over > 0
+                ? MedievalUiText.FormatCount("medieval.doc.counter.over", "Over by {0} characters", over)
+                : MedievalUiText.Loc("medieval.doc.counter.within", "Within limit");
             int turn = _turn != null ? _turn() : 0;
-            _counter.text = MedievalUiText.FormatCount("medieval.doc.counter", "Turn {0} | {1}/{2} characters | valid {3}",
-                turn, chars, MaxChars, _lastValidCount);
+            int inputLines = DocumentPanel.Bodies(raw).Count;
+            _counter.text = MedievalUiText.FormatCount("medieval.doc.counter", "Turn {0} | This line: {1} left | {2} | valid {3} | lines {4}",
+                turn, remaining, status, _lastValidCount, inputLines);
             if (_seal != null) _seal.interactable = !_runEnded;
             RefreshPreview();
+        }
+
+        /// <summary>Called every frame by the desk so caret movement across statute lines updates the counter.</summary>
+        public void Tick()
+        {
+            if (_input == null) return;
+            string t = _input.text ?? "";
+            int c = Mathf.Clamp(_input.stringPosition, 0, t.Length);
+            bool collapsed = _input.selectionStringAnchorPosition == _input.selectionStringFocusPosition;
+            if (collapsed && c < t.Length && (c == 0 || t[c - 1] == '\n') && t[c] == '・')
+            {
+                c++;
+                _input.stringPosition = c;
+            }
+            if (c != _counterCaret)
+            {
+                _counterCaret = c;
+                Refresh(null);
+            }
+        }
+
+        private static string CurrentLine(string text, int caret)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            caret = Mathf.Clamp(caret, 0, text.Length);
+            int start = caret == 0 ? -1 : text.LastIndexOf('\n', caret - 1);
+            int end = text.IndexOf('\n', caret);
+            if (end < 0) end = text.Length;
+            return text.Substring(start + 1, end - start - 1);
+        }
+
+        private static List<string> DisplayLines(string text)
+        {
+            var list = new List<string>();
+            if (string.IsNullOrEmpty(text)) return list;
+            foreach (string raw in text.Replace("\r", "").Split('\n'))
+            {
+                string t = raw.Trim();
+                if (t.Length == 0) continue;
+                string body = t[0] == '・' ? t.Substring(1).Trim() : t;
+                if (body.Length > 0) list.Add(t);
+            }
+            return list;
         }
 
         private void RefreshPreview()

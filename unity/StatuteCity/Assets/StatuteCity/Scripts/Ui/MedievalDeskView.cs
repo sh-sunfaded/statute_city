@@ -223,6 +223,7 @@ namespace StatuteCity.Game.Ui
         private void Update()
         {
             if (_session == null || _map == null) return;
+            if (_documents != null) _documents.Tick();
             if (_session.Revision != _drawnRevision) RefreshFromSession();
             string narration = _slm == null ? "" : _slm.Narration;
             bool fromModel = _slm != null && _slm.NarrationFromModel;

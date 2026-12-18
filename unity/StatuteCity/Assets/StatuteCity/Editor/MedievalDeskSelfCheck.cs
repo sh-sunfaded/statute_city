@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using StatuteCity.Bridge;
 using StatuteCity.Core;
 using StatuteCity.Game;
 using StatuteCity.Game.Ui;
 using StatuteCity.Slm;
+using TMPro;
 using UnityEngine;
 
 namespace StatuteCity.EditorTools
@@ -48,6 +50,7 @@ namespace StatuteCity.EditorTools
                 RunCheck("DeveloperMode_ControlsMedievalLedger", DeveloperMode_ControlsMedievalLedger);
                 RunCheck("Strings_HaveMatchingJaAndEnKeys", Strings_HaveMatchingJaAndEnKeys);
                 RunCheck("MedievalDesk_LocalizedScreenshots", MedievalDesk_LocalizedScreenshots);
+                RunCheck("MedievalDesk_D11LineRulesAndCounter", MedievalDesk_D11LineRulesAndCounter);
             }
             finally
             {
@@ -224,6 +227,141 @@ namespace StatuteCity.EditorTools
                 "medieval.ledger.title", "medieval.hud", "medieval.axis.0", "medieval.axis.15",
             };
             foreach (string k in required) Assert(en.ContainsKey(k) && ja.ContainsKey(k) && en[k].Length > 0 && ja[k].Length > 0, "missing medieval desk string: " + k);
+        }
+
+        private static TMP_InputField InputOf(MedievalDocumentPanel panel)
+        {
+            TMP_InputField input = panel.Paper.Root.GetComponentInChildren<TMP_InputField>(true);
+            Assert(input != null, "medieval document input missing");
+            return input;
+        }
+
+        private static TextMeshProUGUI TextOf(MedievalDocumentPanel panel, string name)
+        {
+            foreach (TextMeshProUGUI t in panel.Paper.Root.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                if (string.Equals(t.gameObject.name, name, StringComparison.Ordinal)) return t;
+            }
+            throw new Exception("medieval document text not found: " + name);
+        }
+
+        private static void MedievalDesk_D11LineRulesAndCounter()
+        {
+            var data = LoadProductionData();
+            string savedLocale = UiSettings.Locale;
+            int savedScale = UiSettings.TextScaleIndex;
+            try
+            {
+                // 1. Each line is within 50 code points; the total may exceed 50 and is still accepted.
+                UiSettings.Locale = "ja";
+                var root = new GameObject("D11DirectPanel");
+                try
+                {
+                    var submitted = new List<List<string>>();
+                    var panel = new MedievalDocumentPanel(root.transform, data, bodies => { submitted.Add(new List<string>(bodies)); return null; }, () => 1);
+                    string twoLongLines = new string('あ', 49) + "\n" + new string('い', 49);
+                    panel.SetText(twoLongLines);
+                    panel.Submit();
+                    Assert(submitted.Count == 1, "two lines each of 50 code points (total 100) must be accepted");
+                    Assert(submitted[0].Count == 2, "two lines must submit two bodies");
+                    Assert(submitted[0][0] == new string('あ', 49) && submitted[0][1] == new string('い', 49), "bodies must preserve lines/order without the leading dot");
+                }
+                finally { UnityEngine.Object.DestroyImmediate(root); }
+
+                // 2. A 51-code-point second line is rejected by line number in both languages.
+                foreach (string locale in new[] { "ja", "en" })
+                {
+                    UiSettings.Locale = locale;
+                    var root2 = new GameObject("D11OverPanel");
+                    try
+                    {
+                        int calls = 0;
+                        var panel = new MedievalDocumentPanel(root2.transform, data, bodies => { calls++; return null; }, () => 1);
+                        panel.SetText("ok\n" + new string('あ', 50));
+                        panel.Submit();
+                        Assert(calls == 0, "51 code points on line 2 must not submit");
+                        string expected = locale == "ja" ? "第2条" : "Article 2";
+                        Assert(panel.LastMessage.Contains(expected), "over-limit message must identify line 2: " + panel.LastMessage);
+                    }
+                    finally { UnityEngine.Object.DestroyImmediate(root2); }
+                }
+
+                // 3. Counter follows SetText, live input and reset after a successful submit.
+                UiSettings.Locale = "en";
+                var root3 = new GameObject("D11CounterPanel");
+                try
+                {
+                    var panel = new MedievalDocumentPanel(root3.transform, data, bodies => null, () => 3);
+                    TextMeshProUGUI counter = TextOf(panel, "Counter");
+                    string initial = counter.text;
+                    Assert(initial.Contains("Turn 3") && initial.Contains("49 left") && initial.Contains("Within limit") && initial.Contains("lines 0"),
+                        "initial counter must show turn, current-line remaining, state and line count: " + initial);
+                    string l1 = new string('a', 10), l2 = new string('b', 20);
+                    panel.SetText(l1 + "\n" + l2);
+                    string afterSet = counter.text;
+                    Assert(afterSet.Contains("29 left") && afterSet.Contains("lines 2"),
+                        "SetText must update the current-line counter: " + afterSet);
+                    TMP_InputField input = InputOf(panel);
+                    input.text = l1 + "\n" + l2 + "c";
+                    string afterInput = counter.text;
+                    Assert(afterInput.Contains("28 left") && afterInput.Contains("lines 2"),
+                        "live input change must update the counter: " + afterInput);
+                    panel.Submit();
+                    string afterReset = counter.text;
+                    Assert(afterReset.Contains("49 left") && afterReset.Contains("lines 0"),
+                        "successful submit reset must update the counter: " + afterReset);
+                    Assert(panel.CurrentText == "・", "reset must leave one empty statute line");
+                }
+                finally { UnityEngine.Object.DestroyImmediate(root3); }
+
+                // 4. Caret movement is observed by the desk's existing Update loop.
+                UiSettings.Locale = "en";
+                MedievalDeskView view = NewDesk(data, out _, out _);
+                try
+                {
+                    view.Documents.SetText("a\n" + new string('b', 20));
+                    TMP_InputField input = InputOf(view.Documents);
+                    TextMeshProUGUI counter = TextOf(view.Documents, "Counter");
+                    Assert(counter.text.Contains("29 left"), "caret starts at the end of line 2: " + counter.text);
+                    input.stringPosition = 1;
+                    input.selectionStringAnchorPosition = 1;
+                    input.selectionStringFocusPosition = 1;
+                    Assert(input.stringPosition == 1, "TMP stringPosition did not accept 1: " + input.stringPosition + " text=" + input.text);
+                    MethodInfo update = typeof(MedievalDeskView).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert(update != null, "MedievalDeskView.Update missing");
+                    update.Invoke(view, null);
+                    Assert(counter.text.Contains("48 left"), "desk Update must refresh the counter for the caret's line: " + counter.text);
+                }
+                finally { DestroyDesk(view); }
+
+                // 5. Boundary, surrogate pairs and per-line message wording.
+                UiSettings.Locale = "ja";
+                var root5 = new GameObject("D11BoundaryPanel");
+                try
+                {
+                    var submitted = new List<List<string>>();
+                    var panel = new MedievalDocumentPanel(root5.transform, data, bodies => { submitted.Add(new List<string>(bodies)); return null; }, () => 1);
+                    // 1 dot + 48 BMP + 1 surrogate-pair character = 50 code points (51 UTF-16 units).
+                    string fifty = new string('あ', 48) + "😀";
+                    panel.SetText(fifty);
+                    panel.Submit();
+                    Assert(submitted.Count == 1 && submitted[0][0] == fifty, "50 code points including a surrogate pair must be accepted");
+                    submitted.Clear();
+                    panel.SetText("ok\n" + new string('あ', 48) + "😀😀"); // dot + 50 body code points = 51
+                    panel.Submit();
+                    Assert(submitted.Count == 0, "51 code points must be rejected");
+                    Assert(panel.LastMessage.Contains("第2条"), "line number must be reported in Japanese: " + panel.LastMessage);
+                    panel.SetText(new string('x', 49));
+                    panel.Submit();
+                    Assert(submitted.Count == 1 && submitted[0][0] == new string('x', 49), "exactly 50 code points including the dot must be accepted");
+                }
+                finally { UnityEngine.Object.DestroyImmediate(root5); }
+            }
+            finally
+            {
+                UiSettings.Locale = savedLocale;
+                UiSettings.TextScaleIndex = savedScale;
+            }
         }
 
         private static void CaptureDesk(MedievalDeskView view, string path, int width, int height)

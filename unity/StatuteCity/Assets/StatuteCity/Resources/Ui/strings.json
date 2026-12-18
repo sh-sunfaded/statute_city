@@ -705,7 +705,7 @@
         },
         {
           "key": "medieval.doc.counter",
-          "value": "Turn {0} | {1}/{2} characters | valid {3}"
+          "value": "Turn {0} | This line: {1} left | {2} | valid {3} | lines {4}"
         },
         {
           "key": "medieval.doc.preview",
@@ -725,7 +725,7 @@
         },
         {
           "key": "medieval.doc.over",
-          "value": "At most {0} characters including dots."
+          "value": "Article {0}: at most {1} characters including the dot."
         },
         {
           "key": "medieval.doc.empty",
@@ -838,6 +838,14 @@
         {
           "key": "medieval.axis.15",
           "value": "Technology"
+        },
+        {
+          "key": "medieval.doc.counter.over",
+          "value": "Over by {0} characters"
+        },
+        {
+          "key": "medieval.doc.counter.within",
+          "value": "Within limit"
         }
       ]
     },
@@ -1546,7 +1554,7 @@
         },
         {
           "key": "medieval.doc.counter",
-          "value": "第{0}ターン | {1}/{2}文字 | 有効条文 {3}"
+          "value": "第{0}ターン | 現在行 残り{1}文字 | {2} | 有効条文 {3} | 入力条文 {4}"
         },
         {
           "key": "medieval.doc.preview",
@@ -1566,7 +1574,7 @@
         },
         {
           "key": "medieval.doc.over",
-          "value": "点を含めて{0}文字以内にしてください。"
+          "value": "第{0}条: 点を含めて{1}文字以内にしてください。"
         },
         {
           "key": "medieval.doc.empty",
@@ -1679,6 +1687,14 @@
         {
           "key": "medieval.axis.15",
           "value": "技術と建築術"
+        },
+        {
+          "key": "medieval.doc.counter.over",
+          "value": "{0}文字超過"
+        },
+        {
+          "key": "medieval.doc.counter.within",
+          "value": "上限内"
         }
       ]
     }
