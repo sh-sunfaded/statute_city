@@ -316,7 +316,9 @@ namespace StatuteCity.Core.Tests
                 JsonValue expect = p.Value.Get("expect");
                 Assert.Equal(expected[files[i]], Str(expect, "stateHash"));
             }
-            Assert.False(Directory.Exists(Path.Combine(batchDir, "medieval")), "tests/batch/medieval must wait until C5");
+            // C5 adds medieval scenarios in a separate subdirectory; the legacy top-level eight remain unchanged.
+            Assert.True(Directory.Exists(Path.Combine(batchDir, "medieval")), "tests/batch/medieval is added by C5");
+            Assert.Equal(8, Directory.GetFiles(batchDir, "*.json").Length);
         }
     }
 }

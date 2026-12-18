@@ -5,6 +5,12 @@ namespace StatuteCity.Bridge
     {
         public const string ProtocolVersion = "1";
 
+        /// <summary>Explicit ruleset selection. Null/empty means the legacy 3-zone default.</summary>
+        public string RulesetId;
+
+        /// <summary>State version paired with RulesetId. Ignored when RulesetId is empty.</summary>
+        public int StateVersion;
+
         /// <summary>TCP port. 0 picks a free port; the actual port is written to bridge.json.</summary>
         public int Port;
 

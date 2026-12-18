@@ -14,6 +14,18 @@ namespace StatuteCity.Core
         }
     }
 
+    /// <summary>Production building catalog entry. Optional in A-only fixtures; required by C1 production data.</summary>
+    public sealed class MedievalBuildingSpec
+    {
+        public string Type;
+        public string Material;
+        public string Use;
+        public int Cost;
+        public int Upkeep;
+        public int InitialAge;
+        public string[] Conditions = new string[0];
+    }
+
     public sealed class MedievalDistrict
     {
         public string Id;

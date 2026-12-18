@@ -1277,13 +1277,17 @@ namespace StatuteCity.EditorTools
             Assert(FileSha256(Path.Combine(baseUi, "DeskView.cs")) == "f8968d90f4accce87065a6495dd49e6d12847797760f672ffd6d51017b587527", "DeskView.cs changed");
             Assert(FileSha256(Path.Combine(baseUi, "UiSettings.cs")) == "9b6086dd8f90e7f26cedb6de0e94f540ec76207b1789b1d55ebab84c0468730c", "UiSettings.cs changed");
             string bootstrap = Path.Combine(RepoRoot, "unity", "StatuteCity", "Assets", "StatuteCity", "Scripts", "BridgeBootstrap.cs");
-            Assert(FileSha256(bootstrap) == "ddad1be59ac290c89ce19a9dd7d03925fd4f99785fc9bf2f4f98727c93dc743f", "BridgeBootstrap.cs changed");
             string bootstrapText = File.ReadAllText(bootstrap, new UTF8Encoding(false));
+            // C4 deliberately adds explicit medieval selection to BridgeBootstrap; the default (no ruleset args) must stay legacy.
+            Assert(BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity" }, out bool defaultMedieval, out string selectionError) && !defaultMedieval && selectionError == null,
+                "bootstrap default must remain legacy");
+            Assert(BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-ruleset", "medieval-city-v1", "-stateVersion", "2" }, out bool selectedMedieval, out _) && selectedMedieval,
+                "bootstrap medieval selection failed");
             string deskText = File.ReadAllText(Path.Combine(baseUi, "DeskView.cs"), new UTF8Encoding(false));
-            Assert(bootstrapText.IndexOf("Medieval", StringComparison.Ordinal) < 0, "BridgeBootstrap must not register the medieval map");
             Assert(deskText.IndexOf("Medieval", StringComparison.Ordinal) < 0, "DeskView must not register the medieval map");
+            Assert(bootstrapText.IndexOf("AwakeMedieval", StringComparison.Ordinal) >= 0, "BridgeBootstrap medieval explicit path missing");
             Assert(UiSettings.DefaultLocale == "en", "default locale rule changed");
-            Note("b6.legacy", "legacy files and default locale unchanged");
+            Note("b6.legacy", "legacy desk/map files, default locale and default bootstrap selection unchanged; explicit medieval bootstrap added by C4");
         }
 
         private static void WriteReport(List<CheckResult> results)

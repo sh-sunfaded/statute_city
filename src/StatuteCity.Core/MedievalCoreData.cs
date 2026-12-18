@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Text;
 
 namespace StatuteCity.Core
 {
@@ -126,15 +129,64 @@ namespace StatuteCity.Core
     }
 
     /// <summary>
-    /// Core data of plan A. The balance, districts and keywords are A-only test data loaded from test fixtures; this
-    /// class deliberately has no embedded production resources (C1 decides those).
+    /// Core data of the medieval-city ruleset. Test fixtures contain A-only values; production values are loaded from
+    /// embedded resources by LoadEmbedded after C1 decisions.
     /// </summary>
     public sealed class MedievalCoreData
     {
+        public const string BalanceResource = "StatuteCity.Data.medieval-balance.json";
+        public const string DistrictsResource = "StatuteCity.Data.medieval-districts.json";
+        public const string KeywordsResource = "StatuteCity.Data.medieval-keywords.json";
+        public const string EndingsResource = "StatuteCity.Data.medieval-endings.json";
+
         public MedievalBalance Balance;
         public MedievalDistrictConfig[] DistrictConfigs = new MedievalDistrictConfig[0];
         public MedievalKeyword[] Keywords = new MedievalKeyword[0];
         public MedievalEndingTable Endings;
+        public MedievalBuildingSpec[] BuildingSpecs = new MedievalBuildingSpec[0];
+
+        public static Result<MedievalCoreData> LoadEmbedded()
+        {
+            var b = ReadResource(BalanceResource);
+            if (!b.IsOk) return Result<MedievalCoreData>.Fail(b.Error);
+            var d = ReadResource(DistrictsResource);
+            if (!d.IsOk) return Result<MedievalCoreData>.Fail(d.Error);
+            var k = ReadResource(KeywordsResource);
+            if (!k.IsOk) return Result<MedievalCoreData>.Fail(k.Error);
+            var e = ReadResource(EndingsResource);
+            if (!e.IsOk) return Result<MedievalCoreData>.Fail(e.Error);
+            return FromJson(b.Value, d.Value, k.Value, e.Value);
+        }
+
+        public static Result<string> ReadResource(string name)
+        {
+            try
+            {
+                Assembly asm = typeof(MedievalCoreData).Assembly;
+                using (Stream s = asm.GetManifestResourceStream(name))
+                {
+                    if (s == null) return Result<string>.Fail(ErrorCodes.InvalidData, "missing embedded resource " + name);
+                    using (var r = new StreamReader(s, new UTF8Encoding(false), true))
+                    {
+                        return Result<string>.Ok(r.ReadToEnd());
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                return Result<string>.Fail(ErrorCodes.Internal, "failed to read resource " + name + ": " + ex.Message);
+            }
+        }
+
+        public MedievalBuildingSpec FindBuildingSpec(string type)
+        {
+            if (string.IsNullOrEmpty(type) || BuildingSpecs == null) return null;
+            for (int i = 0; i < BuildingSpecs.Length; i++)
+            {
+                if (string.Equals(BuildingSpecs[i].Type, type, StringComparison.Ordinal)) return BuildingSpecs[i];
+            }
+            return null;
+        }
 
         public static readonly string[] ApprovedNames = { "城下", "市場", "職人町", "住宅町", "河岸", "寺町", "農地", "外町" };
         public static readonly string[] ApprovedIds = { "castle", "market", "artisan", "residential", "riverside", "temple", "farm", "outer" };
@@ -145,7 +197,9 @@ namespace StatuteCity.Core
             if (!b.IsOk) return Result<MedievalCoreData>.Fail(b.Error);
             var d = ParseDistricts(districtsJson);
             if (!d.IsOk) return Result<MedievalCoreData>.Fail(d.Error);
-            return Result<MedievalCoreData>.Ok(new MedievalCoreData { Balance = b.Value, DistrictConfigs = d.Value });
+            var specs = ParseBuildingCatalog(districtsJson);
+            if (!specs.IsOk) return Result<MedievalCoreData>.Fail(specs.Error);
+            return Result<MedievalCoreData>.Ok(new MedievalCoreData { Balance = b.Value, DistrictConfigs = d.Value, BuildingSpecs = specs.Value });
         }
 
         public static Result<MedievalCoreData> FromJson(string balanceJson, string districtsJson, string keywordsJson)
@@ -156,7 +210,9 @@ namespace StatuteCity.Core
             if (!d.IsOk) return Result<MedievalCoreData>.Fail(d.Error);
             var k = ParseKeywords(keywordsJson);
             if (!k.IsOk) return Result<MedievalCoreData>.Fail(k.Error);
-            return Result<MedievalCoreData>.Ok(new MedievalCoreData { Balance = b.Value, DistrictConfigs = d.Value, Keywords = k.Value });
+            var specs = ParseBuildingCatalog(districtsJson);
+            if (!specs.IsOk) return Result<MedievalCoreData>.Fail(specs.Error);
+            return Result<MedievalCoreData>.Ok(new MedievalCoreData { Balance = b.Value, DistrictConfigs = d.Value, Keywords = k.Value, BuildingSpecs = specs.Value });
         }
 
         public static Result<MedievalCoreData> FromJson(string balanceJson, string districtsJson, string keywordsJson, string endingsJson)
@@ -169,13 +225,61 @@ namespace StatuteCity.Core
             if (!k.IsOk) return Result<MedievalCoreData>.Fail(k.Error);
             var e = ParseEndings(endingsJson, b.Value);
             if (!e.IsOk) return Result<MedievalCoreData>.Fail(e.Error);
+            var specs = ParseBuildingCatalog(districtsJson);
+            if (!specs.IsOk) return Result<MedievalCoreData>.Fail(specs.Error);
             return Result<MedievalCoreData>.Ok(new MedievalCoreData
             {
                 Balance = b.Value,
                 DistrictConfigs = d.Value,
                 Keywords = k.Value,
                 Endings = e.Value,
+                BuildingSpecs = specs.Value,
             });
+        }
+
+        public static Result<MedievalBuildingSpec[]> ParseBuildingCatalog(string districtsJson)
+        {
+            var p = JsonParser.Parse(districtsJson);
+            if (!p.IsOk) return Result<MedievalBuildingSpec[]>.Fail(ErrorCodes.InvalidData, "medieval-districts.json: " + p.Error.Message);
+            JsonValue arr = p.Value.Get("buildings");
+            if (arr == null) return Result<MedievalBuildingSpec[]>.Ok(new MedievalBuildingSpec[0]);
+            if (arr.Kind != JsonKind.Array) return Result<MedievalBuildingSpec[]>.Fail(ErrorCodes.InvalidData, "medieval-districts.json: buildings must be an array");
+            var r = new Reader("medieval-districts.json");
+            var list = new List<MedievalBuildingSpec>();
+            for (int i = 0; i < arr.Items.Count; i++)
+            {
+                JsonValue o = arr.Items[i];
+                var spec = new MedievalBuildingSpec
+                {
+                    Type = r.Str(o, "type"),
+                    Material = r.Str(o, "material"),
+                    Use = r.Str(o, "use"),
+                    Cost = r.Int(o, "cost", 0, int.MaxValue),
+                    Upkeep = r.Int(o, "upkeep", 0, int.MaxValue),
+                    InitialAge = r.Int(o, "initialAge", 0, 1000),
+                };
+                if (r.Error != null) return Result<MedievalBuildingSpec[]>.Fail(ErrorCodes.InvalidData, r.Error);
+                if (string.IsNullOrEmpty(spec.Type) || string.IsNullOrEmpty(spec.Material) || string.IsNullOrEmpty(spec.Use))
+                    return Result<MedievalBuildingSpec[]>.Fail(ErrorCodes.InvalidData, "medieval-districts.json: building spec fields must not be empty");
+                JsonValue conds = r.Arr(o, "conditions");
+                if (r.Error != null) return Result<MedievalBuildingSpec[]>.Fail(ErrorCodes.InvalidData, r.Error);
+                spec.Conditions = new string[conds.Items.Count];
+                for (int c = 0; c < conds.Items.Count; c++)
+                {
+                    JsonValue cv = conds.Items[c];
+                    if (cv.Kind != JsonKind.String || cv.StringValue.Length == 0)
+                        return Result<MedievalBuildingSpec[]>.Fail(ErrorCodes.InvalidData, "medieval-districts.json: building condition must be a non-empty string");
+                    spec.Conditions[c] = cv.StringValue;
+                }
+                for (int j = 0; j < list.Count; j++)
+                {
+                    if (string.Equals(list[j].Type, spec.Type, StringComparison.Ordinal))
+                        return Result<MedievalBuildingSpec[]>.Fail(ErrorCodes.InvalidData, "medieval-districts.json: duplicate building type '" + spec.Type + "'");
+                }
+                list.Add(spec);
+            }
+            list.Sort((a, b) => string.CompareOrdinal(a.Type, b.Type));
+            return Result<MedievalBuildingSpec[]>.Ok(list.ToArray());
         }
 
         public static Result<MedievalEndingTable> ParseEndings(string json, MedievalBalance balance)
@@ -184,6 +288,8 @@ namespace StatuteCity.Core
             var p = JsonParser.Parse(json);
             if (!p.IsOk) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, "medieval-endings.json: " + p.Error.Message);
             var r = new Reader("medieval-endings.json");
+            r.Int(p.Value, "version", 1, 1);
+            if (r.Error != null) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, r.Error);
             JsonValue refs = r.Arr(p.Value, "references");
             if (r.Error != null) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, r.Error);
             if (refs.Items.Count == 0) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, "medieval-endings.json: references is empty");
@@ -273,6 +379,8 @@ namespace StatuteCity.Core
             var p = JsonParser.Parse(json);
             if (!p.IsOk) return Result<MedievalKeyword[]>.Fail(ErrorCodes.InvalidData, "medieval-keywords.json: " + p.Error.Message);
             var r = new Reader("medieval-keywords.json");
+            r.Int(p.Value, "version", 1, 1);
+            if (r.Error != null) return Result<MedievalKeyword[]>.Fail(ErrorCodes.InvalidData, r.Error);
             JsonValue arr = r.Arr(p.Value, "keywords");
             if (r.Error != null) return Result<MedievalKeyword[]>.Fail(ErrorCodes.InvalidData, r.Error);
             var list = new List<MedievalKeyword>(arr.Items.Count);
@@ -391,6 +499,7 @@ namespace StatuteCity.Core
                 LoopholePenaltyMax = r.Int(o, "loopholePenaltyMax", 0, 1000),
             };
             if (r.Error != null) return Result<MedievalBalance>.Fail(ErrorCodes.InvalidData, r.Error);
+            if (b.Version != 1) r.Fail("version must be 1");
             if (b.LandValueMin > b.LandValueMax) r.Fail("landValueMin must not exceed landValueMax");
             if (b.PopulationMin > b.PopulationMax) r.Fail("populationMin must not exceed populationMax");
             if (b.DemandMin > b.DemandMax) r.Fail("demandMin must not exceed demandMax");
@@ -403,6 +512,8 @@ namespace StatuteCity.Core
             var p = JsonParser.Parse(json);
             if (!p.IsOk) return Result<MedievalDistrictConfig[]>.Fail(ErrorCodes.InvalidData, "medieval-districts.json: " + p.Error.Message);
             var r = new Reader("medieval-districts.json");
+            r.Int(p.Value, "version", 1, 1);
+            if (r.Error != null) return Result<MedievalDistrictConfig[]>.Fail(ErrorCodes.InvalidData, r.Error);
             JsonValue arr = r.Arr(p.Value, "districts");
             if (r.Error != null) return Result<MedievalDistrictConfig[]>.Fail(ErrorCodes.InvalidData, r.Error);
             if (arr.Items.Count != MedievalConstants.DistrictCount)

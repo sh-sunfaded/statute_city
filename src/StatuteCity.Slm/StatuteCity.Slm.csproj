@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../data/slm-prompts.json" LogicalName="StatuteCity.Data.slm-prompts.json" />
+    <EmbeddedResource Include="../../data/medieval-slm-prompts.json" LogicalName="StatuteCity.Data.medieval-slm-prompts.json" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../StatuteCity.Core/StatuteCity.Core.csproj" />

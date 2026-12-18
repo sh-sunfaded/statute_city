@@ -13,5 +13,9 @@
     <EmbeddedResource Include="../../data/balance.json" LogicalName="StatuteCity.Data.balance.json" />
     <EmbeddedResource Include="../../data/keywords.json" LogicalName="StatuteCity.Data.keywords.json" />
     <EmbeddedResource Include="../../data/endings.json" LogicalName="StatuteCity.Data.endings.json" />
+    <EmbeddedResource Include="../../data/medieval-balance.json" LogicalName="StatuteCity.Data.medieval-balance.json" />
+    <EmbeddedResource Include="../../data/medieval-districts.json" LogicalName="StatuteCity.Data.medieval-districts.json" />
+    <EmbeddedResource Include="../../data/medieval-keywords.json" LogicalName="StatuteCity.Data.medieval-keywords.json" />
+    <EmbeddedResource Include="../../data/medieval-endings.json" LogicalName="StatuteCity.Data.medieval-endings.json" />
   </ItemGroup>
 </Project>

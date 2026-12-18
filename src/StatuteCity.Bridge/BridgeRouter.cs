@@ -76,6 +76,7 @@ namespace StatuteCity.Bridge
                 case "/state": return Only(req, "GET", State);
                 case "/law": return Only(req, "POST", Law);
                 case "/reset": return Only(req, "POST", Reset);
+                case "/restore": return Only(req, "POST", Restore);
                 case "/screenshot": return Only(req, "POST", Screenshot);
                 case "/log": return Only(req, "GET", Log);
                 case "/narrate": return Only(req, "POST", Narrate);
@@ -196,6 +197,67 @@ namespace StatuteCity.Bridge
                 _log.Write("reset: seed " + seed.ToString(CultureInfo.InvariantCulture));
                 return Ok(StateBody(_session.State));
             });
+        }
+
+        private Task<HttpResponseData> Restore(HttpRequestData req)
+        {
+            string text;
+            try
+            {
+                text = new UTF8Encoding(false, true).GetString(req.Body);
+            }
+            catch (Exception)
+            {
+                return Task.FromResult(Error(400, ErrorCodes.InvalidInput, "body is not valid UTF-8"));
+            }
+            var parsed = JsonParser.Parse(text);
+            if (!parsed.IsOk) return Task.FromResult(Error(400, ErrorCodes.InvalidInput, "body is not valid JSON: " + parsed.Error.Message));
+            JsonValue root = parsed.Value;
+            if (root == null || root.Kind != JsonKind.Object) return Task.FromResult(Error(400, ErrorCodes.InvalidInput, "restore body must be an object"));
+            string code;
+            string stateJson;
+            string expectedRuleset = MedievalPublicState.LegacyRulesetId;
+            int expectedVersion = MedievalPublicState.LegacyStateVersion;
+            JsonValue rs = root.Get("rulesetId");
+            if (rs == null || rs.Kind != JsonKind.String || rs.StringValue.Length == 0) code = "ruleset_required";
+            else if (!string.Equals(rs.StringValue, expectedRuleset, StringComparison.Ordinal)) code = "ruleset_mismatch";
+            else
+            {
+                JsonValue ver = root.Get("stateVersion");
+                if (ver == null || ver.Kind != JsonKind.Integer || ver.IntValue != (long)expectedVersion) code = "state_version_mismatch";
+                else
+                {
+                    JsonValue st = root.Get("state");
+                    code = null;
+                    stateJson = null;
+                    if (st == null) code = "restore_invalid";
+                    else if (st.Kind == JsonKind.String)
+                    {
+                        stateJson = st.StringValue;
+                        if (!JsonParser.Parse(stateJson).IsOk) code = "restore_invalid";
+                    }
+                    else if (st.Kind == JsonKind.Object) stateJson = CanonicalJson.Write(st);
+                    else code = "restore_invalid";
+                    if (code != null) return Task.FromResult(RestoreError(code));
+                    return OnGameThread(() =>
+                    {
+                        var r = _session.Restore(stateJson);
+                        if (!r.IsOk) return Error(400, "restore_invalid", r.Error.Message);
+                        _log.Write("restore: legacy ruleset " + expectedRuleset + " version " + expectedVersion.ToString(CultureInfo.InvariantCulture));
+                        return Ok(StateBody(_session.State));
+                    });
+                }
+            }
+            return Task.FromResult(RestoreError(code));
+        }
+
+        private static HttpResponseData RestoreError(string code)
+        {
+            string msg = code == "ruleset_required" ? "rulesetId is required"
+                : code == "ruleset_mismatch" ? "state rulesetId does not match the selected ruleset"
+                : code == "state_version_mismatch" ? "stateVersion does not match the selected state version"
+                : "state is missing, not JSON, or invalid";
+            return Error(400, code, msg);
         }
 
         private async Task<HttpResponseData> Screenshot(HttpRequestData req)

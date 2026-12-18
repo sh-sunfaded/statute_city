@@ -1,0 +1,266 @@
+{
+  "version": 1,
+  "references": [
+    {
+      "id": 1,
+      "name": "律令の都",
+      "point": [
+        500,
+        0,
+        100,
+        300,
+        0,
+        250,
+        0,
+        0,
+        0,
+        50,
+        250,
+        150,
+        0,
+        0,
+        0,
+        150
+      ]
+    },
+    {
+      "id": 2,
+      "name": "自治の市",
+      "point": [
+        0,
+        350,
+        250,
+        0,
+        100,
+        0,
+        200,
+        0,
+        150,
+        400,
+        0,
+        200,
+        300,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 3,
+      "name": "水と緑の城下",
+      "point": [
+        0,
+        0,
+        0,
+        100,
+        100,
+        0,
+        500,
+        350,
+        100,
+        0,
+        0,
+        0,
+        0,
+        100,
+        250,
+        0
+      ]
+    },
+    {
+      "id": 4,
+      "name": "耐火の城",
+      "point": [
+        100,
+        0,
+        150,
+        500,
+        150,
+        300,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        200
+      ]
+    },
+    {
+      "id": 5,
+      "name": "均衡した城下",
+      "point": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 6,
+      "name": "職人の都",
+      "point": [
+        0,
+        100,
+        100,
+        100,
+        200,
+        0,
+        100,
+        0,
+        0,
+        300,
+        0,
+        100,
+        350,
+        0,
+        300,
+        350
+      ]
+    }
+  ],
+  "hidden": [
+    {
+      "id": 101,
+      "name": "清潔と安全の城下",
+      "all": [
+        {
+          "metric": "waterPollution",
+          "op": "<=",
+          "value": 10
+        },
+        {
+          "metric": "waterShortage",
+          "op": "<=",
+          "value": 0
+        },
+        {
+          "metric": "fireCount",
+          "op": "<=",
+          "value": 0
+        },
+        {
+          "metric": "floodCount",
+          "op": "<=",
+          "value": 0
+        },
+        {
+          "metric": "avgCondition",
+          "op": ">=",
+          "value": 850
+        },
+        {
+          "metric": "turn",
+          "op": ">=",
+          "value": 20
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "name": "修繕の行き届いた都",
+      "all": [
+        {
+          "metric": "repairCount",
+          "op": ">=",
+          "value": 6
+        },
+        {
+          "metric": "buildingCount",
+          "op": ">=",
+          "value": 240
+        },
+        {
+          "metric": "isolatedDistrictCount",
+          "op": "<=",
+          "value": 0
+        },
+        {
+          "metric": "w",
+          "axis": 3,
+          "op": ">=",
+          "value": 200
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "name": "水質悪化の警告",
+      "all": [
+        {
+          "metric": "waterPollution",
+          "op": ">=",
+          "value": 120
+        },
+        {
+          "metric": "w",
+          "axis": 7,
+          "op": "<=",
+          "value": -200
+        },
+        {
+          "metric": "loopholeCount",
+          "op": "<=",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 104,
+      "name": "豊かな市場町",
+      "all": [
+        {
+          "metric": "buildingCount",
+          "op": ">=",
+          "value": 300
+        },
+        {
+          "metric": "population",
+          "op": ">=",
+          "value": 5000
+        },
+        {
+          "metric": "landValue",
+          "op": ">=",
+          "value": 10000
+        },
+        {
+          "metric": "treasury",
+          "op": ">=",
+          "value": 0
+        },
+        {
+          "metric": "roadConnectedCount",
+          "op": ">=",
+          "value": 8
+        },
+        {
+          "metric": "waterSupply",
+          "op": ">=",
+          "value": 100
+        },
+        {
+          "metric": "w",
+          "axis": 9,
+          "op": ">=",
+          "value": 200
+        }
+      ]
+    }
+  ]
+}

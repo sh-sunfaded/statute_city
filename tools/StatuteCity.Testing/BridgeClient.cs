@@ -93,6 +93,26 @@ namespace StatuteCity.Testing
             return Send(HttpMethod.Post, "/reset?seed=" + seed.ToString(CultureInfo.InvariantCulture), null);
         }
 
+        public Task<BridgeResponse> Restore(string rulesetId, int stateVersion, JsonValue state)
+        {
+            string body = CanonicalJson.Write(new JsonObjectBuilder()
+                .Add("rulesetId", rulesetId)
+                .Add("stateVersion", stateVersion)
+                .Add("state", state)
+                .Build());
+            return Send(HttpMethod.Post, "/restore", body);
+        }
+
+        public Task<BridgeResponse> Restore(string rulesetId, int stateVersion, string stateJson)
+        {
+            string body = CanonicalJson.Write(new JsonObjectBuilder()
+                .Add("rulesetId", rulesetId)
+                .Add("stateVersion", stateVersion)
+                .Add("state", stateJson)
+                .Build());
+            return Send(HttpMethod.Post, "/restore", body);
+        }
+
         public Task<BridgeResponse> Law(IEnumerable<string> statutes)
         {
             var items = new List<JsonValue>();

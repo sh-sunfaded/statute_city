@@ -686,6 +686,166 @@
         {
           "key": "medieval.legend.risk",
           "value": "Observed buildings {0}, confirmed disasters {1}, repairs {2}"
+        },
+        {
+          "key": "medieval.doc.title",
+          "value": "Statutes"
+        },
+        {
+          "key": "medieval.doc.syntax",
+          "value": "One statute per line. Dots are added automatically and removed on submit."
+        },
+        {
+          "key": "medieval.doc.placeholder",
+          "value": "Enter a statute"
+        },
+        {
+          "key": "medieval.doc.seal",
+          "value": "Enact"
+        },
+        {
+          "key": "medieval.doc.counter",
+          "value": "Turn {0} | This line: {1} left | {2} | valid {3} | lines {4}"
+        },
+        {
+          "key": "medieval.doc.preview",
+          "value": "Preview: {0} / {1}"
+        },
+        {
+          "key": "medieval.doc.preview.none",
+          "value": "Preview: no axis effect"
+        },
+        {
+          "key": "medieval.doc.preview.up",
+          "value": "up"
+        },
+        {
+          "key": "medieval.doc.preview.down",
+          "value": "down"
+        },
+        {
+          "key": "medieval.doc.over",
+          "value": "Article {0}: at most {1} characters including the dot."
+        },
+        {
+          "key": "medieval.doc.empty",
+          "value": "Enter at least one statute."
+        },
+        {
+          "key": "medieval.doc.ended",
+          "value": "This run has ended."
+        },
+        {
+          "key": "medieval.news.masthead",
+          "value": "Medieval City Gazette"
+        },
+        {
+          "key": "medieval.news.issue",
+          "value": "Medieval city chronicle, turn {0}"
+        },
+        {
+          "key": "medieval.news.headline",
+          "value": "City record"
+        },
+        {
+          "key": "medieval.news.subhead",
+          "value": "Confirmed public facts and advisory narration"
+        },
+        {
+          "key": "medieval.news.ended",
+          "value": "The run has ended"
+        },
+        {
+          "key": "medieval.news.empty",
+          "value": "No confirmed narration yet."
+        },
+        {
+          "key": "medieval.news.source.model",
+          "value": "Narration: primary model (advisory)"
+        },
+        {
+          "key": "medieval.news.source.template",
+          "value": "Narration: deterministic template (advisory)"
+        },
+        {
+          "key": "medieval.ledger.title",
+          "value": "16 axes: public district land value sum"
+        },
+        {
+          "key": "medieval.hud",
+          "value": "Turn {0} | Loopholes {1}"
+        },
+        {
+          "key": "medieval.axis.0",
+          "value": "Fiscal"
+        },
+        {
+          "key": "medieval.axis.1",
+          "value": "Credit"
+        },
+        {
+          "key": "medieval.axis.2",
+          "value": "Land use"
+        },
+        {
+          "key": "medieval.axis.3",
+          "value": "Building & safety"
+        },
+        {
+          "key": "medieval.axis.4",
+          "value": "Transport"
+        },
+        {
+          "key": "medieval.axis.5",
+          "value": "Public safety"
+        },
+        {
+          "key": "medieval.axis.6",
+          "value": "Water & health"
+        },
+        {
+          "key": "medieval.axis.7",
+          "value": "Environment"
+        },
+        {
+          "key": "medieval.axis.8",
+          "value": "Population & housing"
+        },
+        {
+          "key": "medieval.axis.9",
+          "value": "Commerce"
+        },
+        {
+          "key": "medieval.axis.10",
+          "value": "Culture & education"
+        },
+        {
+          "key": "medieval.axis.11",
+          "value": "Foreign trade"
+        },
+        {
+          "key": "medieval.axis.12",
+          "value": "Guild & labor"
+        },
+        {
+          "key": "medieval.axis.13",
+          "value": "Relief"
+        },
+        {
+          "key": "medieval.axis.14",
+          "value": "Food & resources"
+        },
+        {
+          "key": "medieval.axis.15",
+          "value": "Technology"
+        },
+        {
+          "key": "medieval.doc.counter.over",
+          "value": "Over by {0} characters"
+        },
+        {
+          "key": "medieval.doc.counter.within",
+          "value": "Within limit"
         }
       ]
     },
@@ -1375,6 +1535,166 @@
         {
           "key": "medieval.legend.risk",
           "value": "点検済み {0} 棟、確定災害 {1} 件、修繕 {2} 件"
+        },
+        {
+          "key": "medieval.doc.title",
+          "value": "条文"
+        },
+        {
+          "key": "medieval.doc.syntax",
+          "value": "1行に1条。点は自動で付き、提出時に除かれる。"
+        },
+        {
+          "key": "medieval.doc.placeholder",
+          "value": "条文を入力"
+        },
+        {
+          "key": "medieval.doc.seal",
+          "value": "提出"
+        },
+        {
+          "key": "medieval.doc.counter",
+          "value": "第{0}ターン | 現在行 残り{1}文字 | {2} | 有効条文 {3} | 入力条文 {4}"
+        },
+        {
+          "key": "medieval.doc.preview",
+          "value": "見込み: {0} / {1}"
+        },
+        {
+          "key": "medieval.doc.preview.none",
+          "value": "見込み: 軸への効果なし"
+        },
+        {
+          "key": "medieval.doc.preview.up",
+          "value": "上向き"
+        },
+        {
+          "key": "medieval.doc.preview.down",
+          "value": "下向き"
+        },
+        {
+          "key": "medieval.doc.over",
+          "value": "第{0}条: 点を含めて{1}文字以内にしてください。"
+        },
+        {
+          "key": "medieval.doc.empty",
+          "value": "条文を1つ以上入力してください。"
+        },
+        {
+          "key": "medieval.doc.ended",
+          "value": "この run は終了している。"
+        },
+        {
+          "key": "medieval.news.masthead",
+          "value": "中世都市新聞"
+        },
+        {
+          "key": "medieval.news.issue",
+          "value": "中世都市記録 第{0}ターン"
+        },
+        {
+          "key": "medieval.news.headline",
+          "value": "市政の記録"
+        },
+        {
+          "key": "medieval.news.subhead",
+          "value": "確定した公開事実と助言としての叙述"
+        },
+        {
+          "key": "medieval.news.ended",
+          "value": "run は終了した"
+        },
+        {
+          "key": "medieval.news.empty",
+          "value": "確定した叙述はまだない。"
+        },
+        {
+          "key": "medieval.news.source.model",
+          "value": "叙述: 主モデル (助言)"
+        },
+        {
+          "key": "medieval.news.source.template",
+          "value": "叙述: 決定論テンプレート (助言)"
+        },
+        {
+          "key": "medieval.ledger.title",
+          "value": "16軸: 公開地区の地価合計"
+        },
+        {
+          "key": "medieval.hud",
+          "value": "第{0}ターン | 脱法 {1}"
+        },
+        {
+          "key": "medieval.axis.0",
+          "value": "財政"
+        },
+        {
+          "key": "medieval.axis.1",
+          "value": "信用と貸付"
+        },
+        {
+          "key": "medieval.axis.2",
+          "value": "土地利用と地価"
+        },
+        {
+          "key": "medieval.axis.3",
+          "value": "建築と防災"
+        },
+        {
+          "key": "medieval.axis.4",
+          "value": "交通と土木"
+        },
+        {
+          "key": "medieval.axis.5",
+          "value": "治安"
+        },
+        {
+          "key": "medieval.axis.6",
+          "value": "水と衛生・医療"
+        },
+        {
+          "key": "medieval.axis.7",
+          "value": "公害と環境"
+        },
+        {
+          "key": "medieval.axis.8",
+          "value": "人口と住宅"
+        },
+        {
+          "key": "medieval.axis.9",
+          "value": "商業と産業"
+        },
+        {
+          "key": "medieval.axis.10",
+          "value": "文化と宗教・教育"
+        },
+        {
+          "key": "medieval.axis.11",
+          "value": "外交と通商"
+        },
+        {
+          "key": "medieval.axis.12",
+          "value": "ギルドと労働"
+        },
+        {
+          "key": "medieval.axis.13",
+          "value": "救貧と相互扶助"
+        },
+        {
+          "key": "medieval.axis.14",
+          "value": "食料と資源・動力"
+        },
+        {
+          "key": "medieval.axis.15",
+          "value": "技術と建築術"
+        },
+        {
+          "key": "medieval.doc.counter.over",
+          "value": "{0}文字超過"
+        },
+        {
+          "key": "medieval.doc.counter.within",
+          "value": "上限内"
         }
       ]
     }
