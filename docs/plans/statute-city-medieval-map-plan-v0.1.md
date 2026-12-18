@@ -24,7 +24,7 @@ AとBを終えるまで現行スプリントへ混ぜない。Cも既定は現�
 6. `rulesetId="medieval-city-v1"`、`stateVersion=2` を全状態と読込検査に持たせる。不一致を黙って変換しない。
 7. 現行の8本のバッチ期待ハッシュを変更しない。中世版のシナリオと期待ハッシュを別のディレクトリへ追加する。
 8. 有料アセットと追加パッケージを増やさない。ビルトインRP、手続き的メッシュ、既存のCC0/OFL素材、焼き込みの頂点色、ブロブ影を使い、realtime影は使わない。
-9. SLMは確定済みで公開してよい状態から新聞表現を作るだけとする。都市状態、災害、建物の状態を変更させない。
+9. SLMは確定済みで公開してよい状態から新聞文と条文への助言を作る。都市状態、災害、建物、法律の効果を変更させない。
 10. I-32を継承する。空き区画は表示してよいが、隠れた空洞、未調査の劣化、未発生の災害、未点検の内部危険度を外見・ラベル・新聞へ出さない。
 11. 基本検査は `dotnet test tests/StatuteCity.Core.Tests/StatuteCity.Core.Tests.csproj` とする。Unityを含む検査は `scripts/ci/run-checks.sh linux` と `linux-release` を使い、実行できない環境では未実施と記録する。
 
@@ -252,16 +252,16 @@ AとBを終えるまで現行スプリントへ混ぜない。Cも既定は現�
 
 - **狙い**: 現行と同じ検査端点を保ちながら、中世版を明示的に起動できるようにする。
 - **対象ファイル**: `MedievalBridgeSession.cs`、`MedievalBridgeRouter.cs`、`MedievalBridgeServer.cs`、`BridgeOptions.cs`、`tools/StatuteCity.BridgeHost/Program.cs`、`MedievalBridgeTests.cs`。
-- **変更内容**: `/health`、`/state`、`/law`、`/reset`、`/screenshot`、`/log`、`/narrate`、`/interpret`、`/slmlog` を中世版の型で提供する。`/state`へ`rulesetId`と`stateVersion`を返す。起動引数で中世版を選んだときだけ中世サーバーを組立て、省略時は現行サーバーのままにする。保存読込の版不一致を拒否する。
+- **変更内容**: `/health`、`/state`、`/law`、`/reset`、`/restore`、`/screenshot`、`/log`、`/narrate`、`/interpret`、`/slmlog` を中世版の型で提供する。旧版にも `/restore` を残し、旧版と中世版の両方で `rulesetId` と `stateVersion` の不一致を拒否する。`/state`へ`rulesetId`と`stateVersion`を返す。起動引数で中世版を選んだときだけ中世サーバーを組立て、省略時は現行サーバーのままにする。保存読込の版不一致を拒否する。
 - **証明するテスト**:
   - `RED`: `MedievalBridge_ResetLawStateAndRestoreWork`、`StateResponse_IncludesRulesetAndVersion`、`MismatchedRestore_IsRejected`、`DefaultHost_RemainsLegacy` を追加して失敗させる。
   - `GREEN`: 中世版のreset・law・state・restoreが通り、現行 `BridgeTests` と現行batch 8本が全緑で、既定起動の応答が変わらないことを確認する。
 
-### Task C3: 新聞表現だけをSLMへ接続する
+### Task C3: 新聞表現と条文助言をSLMへ接続する
 
-- **狙い**: 都市の決定をSLMへ渡さず、確定後の表現だけを生成する。
+- **狙い**: 都市の決定をSLMへ渡さず、確定後の新聞表現と条文への助言だけを生成する。
 - **対象ファイル**: `SlmTypes.cs`、`MedievalSlmPrompts.cs`、`MedievalTemplateSlmProvider.cs`、`MedievalBridgeRouter.cs`、`MedievalSlmTests.cs`。
-- **変更内容**: `SlmRequest`へ`rulesetId`、`turn`、`stateHash`、公開`stateJson`を追加する。既存の`GameState`欄と現行`provider`は残す。中世版の依頼は公開スナップショットだけを作り、`primary`が使えないときは`MedievalTemplateSlmProvider`が確定事実から新聞文を作る。`/narrate` と `/interpret` の前後で状態を変更しない。
+- **変更内容**: `SlmRequest`へ`rulesetId`、`turn`、`stateHash`、公開`stateJson`を追加する。既存の`GameState`欄と現行`provider`は残す。中世版の依頼は公開スナップショットだけを作り、`primary`が使えないときは`MedievalTemplateSlmProvider`が確定事実から新聞文と条文への助言を作る。`/narrate` と `/interpret` の前後で状態を変更しない。
 - **証明するテスト**:
   - `RED`: `NarrationPrompt_ContainsOnlyConfirmedPublicFacts`、`SlmCall_DoesNotChangeStateHash`、`TemplateFallback_DoesNotRequireLegacyGameState`、`Interpretation_IsAdvisoryOnly` を追加して失敗させる。
   - `GREEN`: 依頼本文に隠れた劣化・未発生災害・内部`PRNG`がなく、`primary`と`fallback`の両方で`stateHash`が不変で、現行 `SlmTests` と `GeminiSlmTests` が全緑であることを確認する。
@@ -279,10 +279,10 @@ AとBを終えるまで現行スプリントへ混ぜない。Cも既定は現�
 
 - **狙い**: 現行の期待値を保ったまま、中世版の再現性を外から証明する。
 - **対象ファイル**: `tools/StatuteCity.Testing/Scenario.cs`、`BatchRunner.cs`、`tests/batch/medieval/`、`tests/batch/medieval/README.md`、`MedievalBatchTests.cs`。
-- **変更内容**: `scenario`の省略可能な`rulesetId`を読み、中世版の起動引数と、返されたIDの検査を追加する。通常、道路封鎖、水質悪化、火災と洪水、新築と修繕、エンディング、再現性、SLM不変の`scenario`を `tests/batch/medieval/` へ追加する。既存 `tests/batch/` の8本とREADMEは変更しない。
+- **変更内容**: `scenario`の省略可能な`rulesetId`を読み、中世版の起動引数と、返されたIDの検査を追加する。通常、道路封鎖、水質悪化、火災と洪水、新築と修繕、エンディング、再現性、SLM不変の`scenario`を `tests/batch/medieval/` へ追加する。報告JSONへ各シナリオの全ターンの`stateHashes`列を追加する。既存 `tests/batch/` の8本とREADMEは変更しない。
 - **証明するテスト**:
   - `RED`: `MedievalScenarios_ReportMatchingRuleset`、`SeparateProcesses_ProduceSameStateHash`、`LegacyScenario_DefaultsRemainUnchanged` を追加して失敗させる。
-  - `GREEN`: 別プロセス2回で全ターンの`stateHash`が一致し、中世版`scenario`が全緑で、現行8本の期待hashと報告形式が不変であることを確認する。
+  - `GREEN`: 別プロセス2回で全ターンの`stateHashes`が順序どおり`Ordinal`一致し、中世版`scenario`が全緑で、現行8本の期待hashと既存の報告fieldが不変であることを確認する。
 
 ### Task C6: 模擬プレイ、性能、最終回帰を閉じ、記録を同期する
 
