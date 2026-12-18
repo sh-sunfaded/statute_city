@@ -1,19 +1,19 @@
-# 申請文の短縮版 (文字数制限対策)
+# 申請文の短縮版 v4 (文字数制限対策)
 
-フォームに文字数制限があった場合用。申請文v2 (spec/statute-city-fellowship-application-v2.md §4) の凝縮版。
+`spec/statute-city-fellowship-application-v4.md` の凝縮版。Linux x86_64開発版と80秒の動画を実際に提出する場合だけ使う。旧v2のmeta-attributes、CI全緑、Android検査済みという主張は使わない。
 
-## Your vision (約300字)
+## Your vision (short)
 
-Statute City is a city-builder where you write laws instead of placing buildings. Each free-text statute is parsed by a deterministic core and shifts 16 weighted axes, distorting the map, rules and economy toward 12+4 endings. Statute meta-attributes (ambiguity, sunset, hierarchy, nudge, compliance cost, capture) are grounded in legal and economic research. The same statutes always produce the same city, verified by state hashes.
+Statute City is a city-builder where you write laws instead of placing buildings. Free-text statutes are parsed by a deterministic core and shift 16 weighted axes, distorting the map, rules and economy toward 12+4 endings in the default ruleset. Players use ordinary-language statutes without meta-tags. For a fixed seed and core version, the same statute sequence produces the same city within the core, with state hashes for reproducibility checks.
 
-## Your vision (約500字)
+## Your game in action (short)
 
-Statute City is a turn-based city simulation where the player drafts laws in free text rather than placing buildings. A deterministic core parses each statute and applies it to 16 weighted axes (finance, land use, infrastructure, safety, welfare, environment and more). Four distortion templates warp the map, rules and economy each turn, leading to 12 reference endings plus 4 hidden ones. Meta-attributes such as ambiguity, sunset clauses, hierarchy, nudges, compliance costs and regulatory capture are modeled on published research. Because the core is deterministic and hash-verifiable, the same statute sequence always yields the same city — a bureaucracy management game fused with an emergent urban sim.
+The review route uses a Linux x86_64 development build and an 80-second video with six English subtitle cues. The interface and newspaper are in English. The player enters ordinary Japanese statutes matched by the built-in keyword dictionary, without meta-tags. The developer has checked the subtitle cues against the recorded images. Earlier Linux batch and state-hash records predate the latest presentation changes.
 
-## Your path to launch (短縮版)
+## Your path to launch (short)
 
-Core, inspection bridge, CI and an Android tester build are complete and green (December 2026). 2027: Q1 grow the statute dictionary 500 to 1,500 entries and add 20 events; Q2 expand 3 to 6 zones and 12+4 to 20+6 endings; Q3 first commissioned assets and cloud training of our own small language model; Q4 closed beta with 50 testers. Commercial release on PC and Android by March 1, 2028.
+The deterministic core and inspection bridge are implemented (December 2026). Earlier Linux checks are recorded as passing. The review route is a development build, not a release candidate. Hosted CI, final release-player performance and broader cross-platform verification are not claimed as complete. In 2027: Q1 grow the statute dictionary from 500 to 1,500 entries and add 20 events; Q2 expand from 3 to 6 zones and from 12+4 to 20+6 endings; Q3 deliver commissioned assets and begin cloud training of our own small language model; Q4 run a closed beta with 50 testers. Commercial release is planned for PC and Android by March 1, 2028.
 
-## Your goals (短縮版)
+## Your goals (short)
 
-$50,000 would fund commissioned assets ($30,000: maps, character portraits, key art, audio), API costs for beta operation ($8,000), cloud GPU for training our own small language model ($7,000), and testing/marketing ($5,000). Commissioned work assigns copyright to the developer with documented licenses. AI content is runtime flavor text only, never shipped assets. Most valuable support: PR/marketing at launch and publisher introductions.
+The $50,000 grant would fund commissioned assets ($30,000), beta API costs ($8,000), cloud GPU training of our own small language model ($7,000), and testing and marketing ($5,000). Commissioned work assigns copyright to the developer with documented licenses. AI-generated content is limited to runtime flavor text and interpretation hints, is designed not to alter game state, and is not shipped as assets. Asset sources and licenses are documented in `docs/assets.md`, with relevant notices collected in the review package's `Licenses/` directory. Most valuable additional support: PR and marketing at launch, publisher introductions and pitch preparation.

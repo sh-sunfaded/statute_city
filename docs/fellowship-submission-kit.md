@@ -1,48 +1,54 @@
-# Fellowship提出キット (2026-12-18)
+# Fellowship提出キット v4 (2026-12-19)
 
-締切: 2026-12-18 17:00 ET = 2026-12-19 (土) 07:00 JST。申請先: Unity Grant Platform (https://unity.grantplatform.com/)。申請文の本文は spec/statute-city-fellowship-application-v2.md §4 (英語申請文 v2) を使う。
+締切: 2026-12-18 17:00 ET = 2026-12-19 07:00 JST。申請先: Unity Grant Platform (https://unity.grantplatform.com/)。公式要件: https://unity.com/ja/unity-fellowship と https://unity.com/legal/unity-fellowship-terms-and-conditions。
 
-## 1. 提出手順
+コード基準は `b970e2e725f8f5ca20cc1a9479e6df422bf42678`。審査導線は既定3ゾーン版の Linux x86_64 開発版、英語UI、英語新聞、タグなし日本語条文、英語字幕。中世版は別ルールセットとして説明するだけで、審査導線には使わない。
 
-1. Grant Platform でアカウント作成 (メール認証があるので早めに)
-2. 申請フォームに英語申請文 v2 の4セクションを貼り付け
-3. 氏名・所在地・連絡先・発売販売計画・他資金の有無を入力 (個人名義、他資金なし、パブリッシャーなし)
-4. 動画をアップロード (下記§2の構成、英語字幕つき)
-5. プレイアブルビルドをアップロード (Windows ビルドを推奨。Linux/Androidは補足)
-6. 提出前に規約 (https://unity.com/legal/unity-fellowship-terms-and-conditions) を確認し、提出 (提出＝規約同意)
-7. 提出完了メールを確認。結果は2027年2月末までにメール
+## 1. 今回使う資料
 
-## 2. 動画撮影リスト (目標60〜90秒、英語字幕つき)
+| 用途 | 正本 |
+|---|---|
+| 英語申請文 | `spec/statute-city-fellowship-application-v4.md` |
+| フォーム用英語本文 | `out/fellowship/APPLICATION.md` |
+| 審査員向けREADME | `docs/fellowship-reviewer-readme-en.md` と `out/fellowship/README.md` |
+| 短縮版 | `docs/fellowship-application-short-versions.md` |
+| フォーム見本 | `docs/fellowship-form-worksheet.md` |
+| 動画 | `out/fellowship/statute-city-fellowship-trailer.mp4` (16,745,808 bytes) |
+| 英語字幕v4 | `out/fellowship/statute-city-fellowship-trailer.srt` と `docs/fellowship-subtitles-en.srt` (どちらも698 bytes) |
+| 素材一覧 | `out/fellowship/docs/assets.md` |
+| ライセンス | `out/fellowship/LICENSE` と `out/fellowship/Licenses/` |
+| 動画確認手順 | `docs/fellowship-recording-guide.md` |
 
-| # | 時間 | 画面 | 英語字幕 (そのまま使える) |
-|---|---|---|---|
-| 1 | 0–10秒 | 題字と机UIの全体 (紙・地図・新聞) | Statute City — a city-builder where you write laws, not buildings. |
-| 2 | 10–25秒 | 条文の自由記述入力 (タグ記法 [曖昧:0.3] などを見せる) | Draft statutes in free text. Each article shifts 16 weighted axes of the city. |
-| 3 | 25–40秒 | RIAプレビュー表示→判子ボタンで押印 | Preview the impact before you sign. Ambiguous laws are less predictable. |
-| 4 | 40–55秒 | 数ターン進めて地図・経済の歪みを見せる | Your laws deterministically distort the map, rules and economy. |
-| 5 | 55–70秒 | 新聞の描写 (SLM/Gemini層) とエンディング画面 | Runtime narration, and 12+4 endings. The same laws always produce the same city. |
-| 6 | 70–80秒 | プラットフォームと発売目標の表示 | Coming to PC and Android by March 2028. |
+`spec/statute-city-fellowship-application-v2.md` と `spec/statute-city-fellowship-plan-v1.0.md` は歴史資料で、提出には使わない。旧版にはタグ例、Windows推奨、旧言語説明、未検証の検査主張が残る。
 
-撮影のコツ:
+## 2. Linuxビルドの封入
 
-- ウィンドウは全画面か大きめに。文字が読める解像度で (1080p推奨)
-- 字幕は動画編集ソフトか YouTube の字幕機能で付ける (アップロード先が字幕を要求するため)
-- 操作はゆっくり。1カット5秒以上同じ画面を見せると審査員が追いやすい
+1. 手元の `unity/StatuteCity/Build/Linux/` を開く。このフォルダは `.gitignore` 対象なので、main上にビルド本体があるとは限らない。
+2. ビルドフォルダの直下に `out/fellowship/README.md` を `README.md` としてコピーする。
+3. 同じ直下に `out/fellowship/LICENSE`、`out/fellowship/docs/`、`out/fellowship/Licenses/` をコピーする。
+4. `StatuteCity.x86_64`、`StatuteCity_Data`、UnityPlayer.soなど、ビルドに必要なファイルを抜かさず、フォルダごと`zip`にする。実行ファイルだけを単独で圧縮しない。
+5. 別の場所へ展開し、`./StatuteCity.x86_64 -slmMock -uiLocale en -uiDeveloperMode 0` をLinuxデスクトップセッションで起動する。
+6. READMEの日本語例文2本、RIAプレビュー、押印、数ターン進行、英語新聞を確認する。APIキー、個人情報、ログ、通知が含まれないことも確認する。
 
-## 3. 提出チェックリスト
+## 3. 申請フォーム
 
-- [ ] Grant Platformのアカウント作成・メール認証済み
-- [ ] 英語申請文 v2 の4セクションを貼り付け済み
-- [ ] 個人情報 (氏名・所在地・連絡先) 入力済み
-- [ ] 発売販売計画: 2028-03-01までの商用発売 (PC+Android) と記載
-- [ ] 他資金・パブリッシャー: なし と記載
-- [ ] 動画 (英語字幕つき) アップロード済み
-- [ ] プレイアブルビルド アップロード済み
-- [ ] AI生成コンテンツについて「実行時描写のみ、資産には含めない」と記載済み (申請文v2に含有)
-- [ ] 12/19 07:00 JST までに提出
+1. Grant Platformでアカウントを作成し、メール認証を済ませる。
+2. `out/fellowship/APPLICATION.md` の4セクションを貼る。文字数制限がある場合は `docs/fellowship-application-short-versions.md` を使う。
+3. 氏名、所在地、連絡先、発売販売計画、他資金、パブリッシャーの有無を本人情報で入力する。
+4. 動画をアップロードする。字幕ファイルを別途受け付けるか、mp4へ焼き込む必要があるかは提出画面で確認する。
+5. 作成したLinux zipをアップロードする。実際の入力欄、対応形式、容量制限は提出画面で確認する。
+6. 規約を確認して提出する。提出には規約への同意が伴う。
 
-## 4. 注意
+## 4. 最終チェック
 
-- 1プロジェクト1申請。Statute City一本で出す (2026-12-17採決)
-- 機密情報 (APIキー等) を申請書・動画・ビルドに入れない。テスター配布ビルドに開発者キーを埋め込む場合はログ・スクショにキーが出ないことを確認 (W2仕様書 §2.6)
-- 提出後の個別フィードバックはなし。結果は2027年2月末まで
+- [x] 動画本体とv4 SRTが `out/fellowship/` にある
+- [x] `docs/fellowship-subtitles-en.srt` も同じv4へ更新する
+- [x] プロデューサーさんが動画とv4字幕6件の対応を確認したと報告した
+- [ ] Linuxビルドフォルダを`zip`にし、別場所で展開・起動した
+- [ ] README、LICENSE、`docs/assets.md`、`Licenses/` を`zip`へ入れた
+- [ ] APIキー、個人情報、ログ、通知を除外した
+- [ ] 英語申請文v4と短縮版のどちらを使うか決めた
+- [ ] 提出画面の形式と容量制限を確認した
+- [ ] 2026-12-19 07:00 JSTまでに提出し、完了メールを確認した
+
+注意: 1プロジェクト1申請。Statute City一本で出す。提出後の個別フィードバックはなく、結果は2027年2月末までのメール案内。
