@@ -31,14 +31,22 @@ jobs:
         run: echo "STATUTECITY_VERSION=${STATUTECITY_VERSION#v}" >> "$GITHUB_ENV"
         shell: bash
       - name: Release signing key (optional)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
-          echo "STATUTECITY_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-          echo "STATUTECITY_KEYSTORE_PASS=${{ secrets.ANDROID_KEYSTORE_PASS }}" >> "$GITHUB_ENV"
-          echo "STATUTECITY_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
-          echo "STATUTECITY_KEY_PASS=${{ secrets.ANDROID_KEY_PASS }}" >> "$GITHUB_ENV"
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            {
+              echo "STATUTECITY_KEYSTORE=$RUNNER_TEMP/release.keystore"
+              echo "STATUTECITY_KEYSTORE_PASS=$ANDROID_KEYSTORE_PASS"
+              echo "STATUTECITY_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+              echo "STATUTECITY_KEY_PASS=$ANDROID_KEY_PASS"
+            } >> "$GITHUB_ENV"
+          fi
       - name: Bundle, apks and apk (+ device check when a phone is attached)
         run: scripts/ci/android-release.sh
         shell: bash
