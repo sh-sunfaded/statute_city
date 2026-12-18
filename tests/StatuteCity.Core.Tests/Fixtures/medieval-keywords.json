@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "comment": "A-only test keyword dictionary for plan A. It covers all 16 approved medieval axes but is not approved production content (C1 decides production keywords).",
+  "keywords": [
+    { "keyword": "十分金", "axis": 0, "delta": 250, "priority": 10 },
+    { "keyword": "年賦貸付", "axis": 1, "delta": 220, "priority": 10 },
+    { "keyword": "地割再編", "axis": 2, "delta": 230, "priority": 10 },
+    { "keyword": "耐火建築", "axis": 3, "delta": 240, "priority": 10 },
+    { "keyword": "石畳", "axis": 4, "delta": 100, "priority": 50 },
+    { "keyword": "石畳舗装", "axis": 4, "delta": 250, "priority": 10 },
+    { "keyword": "夜警強化", "axis": 5, "delta": 220, "priority": 10 },
+    { "keyword": "井戸掘削", "axis": 6, "delta": 250, "priority": 10 },
+    { "keyword": "煤煙取締", "axis": 7, "delta": 230, "priority": 10 },
+    { "keyword": "空家改修", "axis": 8, "delta": 240, "priority": 10 },
+    { "keyword": "市日開催", "axis": 9, "delta": 250, "priority": 10 },
+    { "keyword": "寺子屋開設", "axis": 10, "delta": 230, "priority": 10 },
+    { "keyword": "関所撤廃", "axis": 11, "delta": 260, "priority": 10 },
+    { "keyword": "徒弟制度", "axis": 12, "delta": 220, "priority": 10 },
+    { "keyword": "施療院運営", "axis": 13, "delta": 230, "priority": 10 },
+    { "keyword": "水車設置", "axis": 14, "delta": 250, "priority": 10 },
+    { "keyword": "石工技術", "axis": 15, "delta": 230, "priority": 10 },
+    { "keyword": "あ印", "axis": 2, "delta": 40, "priority": 10 },
+    { "keyword": "い印", "axis": 3, "delta": 50, "priority": 10 },
+    { "keyword": "う印", "axis": 4, "delta": 60, "priority": 30 },
+    { "keyword": "え印", "axis": 5, "delta": 70, "priority": 10 },
+    { "keyword": "道路封鎖", "axis": 4, "delta": -500, "priority": 20 },
+    { "keyword": "汚水放流", "axis": 7, "delta": -500, "priority": 20 },
+    { "keyword": "清流復旧", "axis": 7, "delta": 400, "priority": 20 }
+  ]
+}

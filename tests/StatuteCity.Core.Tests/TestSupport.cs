@@ -25,6 +25,55 @@ namespace StatuteCity.Core.Tests
             return File.ReadAllText(Path.Combine(RepoRoot, "data", file), new UTF8Encoding(false));
         }
 
+        public static string MedievalFixture(string name)
+        {
+            return File.ReadAllText(Path.Combine(RepoRoot, "tests", "StatuteCity.Core.Tests", "Fixtures", name), new UTF8Encoding(false));
+        }
+
+        public static string MedievalGolden(string name)
+        {
+            return File.ReadAllText(Path.Combine(RepoRoot, "tests", "StatuteCity.Core.Tests", "Golden", name), new UTF8Encoding(false));
+        }
+
+        public static MedievalCoreData LoadMedievalData()
+        {
+            var r = MedievalCoreData.FromJson(
+                MedievalFixture("medieval-balance.json"),
+                MedievalFixture("medieval-districts.json"),
+                MedievalFixture("medieval-keywords.json"),
+                MedievalFixture("medieval-endings.json"));
+            Assert.True(r.IsOk, r.IsOk ? "" : r.Error.ToString());
+            return r.Value;
+        }
+
+        /// <summary>A-only fixed 20-turn statute sequence for the task A9 golden (not production content).</summary>
+        public static string[] MedievalScenarioTexts()
+        {
+            return new[]
+            {
+                "道路封鎖を行う",
+                "汚水放流を認める",
+                "十分金を導入する",
+                "市日開催を広げる",
+                "井戸掘削を進める",
+                "石畳舗装を進める",
+                "清流復旧に着手する",
+                "清流復旧を進める",
+                "耐火建築を広める",
+                "夜警強化を行う",
+                "石畳舗装を広げる",
+                "空家改修を進める",
+                "年賦貸付を始める",
+                "水車設置を進める",
+                "寺子屋開設を行う",
+                "関所撤廃を進める",
+                "徒弟制度を整える",
+                "施療院運営を広げる",
+                "地割再編を行う",
+                "石工技術を高める",
+            };
+        }
+
         public static Engine DefaultEngine()
         {
             var e = Engine.CreateDefault();
