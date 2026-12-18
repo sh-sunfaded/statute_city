@@ -1,0 +1,329 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using StatuteCity.Bridge;
+using StatuteCity.Core;
+using StatuteCity.Game;
+using StatuteCity.Game.Ui;
+using StatuteCity.Slm;
+using UnityEngine;
+
+namespace StatuteCity.EditorTools
+{
+    /// <summary>
+    /// C4 integration self-check. Run with:
+    ///   Unity -batchmode -quit -projectPath unity/StatuteCity -executeMethod StatuteCity.EditorTools.MedievalDeskSelfCheck.Run
+    /// It verifies the explicit medieval bootstrap selection, one-turn submit/render through the desk, D12 ledger visibility,
+    /// and matching en/ja strings. Implementer self-checks do not replace the independent visual review required by C4/C6.
+    /// </summary>
+    public static class MedievalDeskSelfCheck
+    {
+        private sealed class CheckResult
+        {
+            public string Name;
+            public bool Passed;
+            public string Detail;
+        }
+
+        private static readonly List<CheckResult> Results = new List<CheckResult>();
+
+        private static string RepoRoot
+        {
+            get { return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..")); }
+        }
+
+        public static void Run()
+        {
+            Results.Clear();
+            string savedLocale = UiSettings.Locale;
+            int savedScale = UiSettings.TextScaleIndex;
+            bool savedReduce = UiSettings.ReduceMotion;
+            bool savedDev = UiSettings.DeveloperMode;
+            try
+            {
+                RunCheck("Bootstrap_DefaultKeepsLegacyDesk", Bootstrap_DefaultKeepsLegacyDesk);
+                RunCheck("MedievalDesk_SubmitsAndRendersOneTurn", MedievalDesk_SubmitsAndRendersOneTurn);
+                RunCheck("DeveloperMode_ControlsMedievalLedger", DeveloperMode_ControlsMedievalLedger);
+                RunCheck("Strings_HaveMatchingJaAndEnKeys", Strings_HaveMatchingJaAndEnKeys);
+                RunCheck("MedievalDesk_LocalizedScreenshots", MedievalDesk_LocalizedScreenshots);
+            }
+            finally
+            {
+                UiSettings.Locale = savedLocale;
+                UiSettings.TextScaleIndex = savedScale;
+                UiSettings.ReduceMotion = savedReduce;
+                UiSettings.DeveloperMode = savedDev;
+            }
+            int failures = 0;
+            foreach (var r in Results) if (!r.Passed) failures++;
+            WriteReport();
+            if (failures > 0) throw new Exception("MedievalDeskSelfCheck failed: " + failures.ToString(CultureInfo.InvariantCulture) + " check(s) failed");
+            Debug.Log("[StatuteCity] MedievalDeskSelfCheck: all " + Results.Count.ToString(CultureInfo.InvariantCulture) + " checks passed");
+        }
+
+        private static void RunCheck(string name, Action body)
+        {
+            try
+            {
+                body();
+                Results.Add(new CheckResult { Name = name, Passed = true, Detail = "ok" });
+                Debug.Log("[StatuteCity] PASS " + name);
+            }
+            catch (Exception ex)
+            {
+                Results.Add(new CheckResult { Name = name, Passed = false, Detail = ex.GetType().Name + ": " + ex.Message });
+                Debug.LogError("[StatuteCity] FAIL " + name + ": " + ex);
+            }
+        }
+
+        private static void Assert(bool condition, string message)
+        {
+            if (!condition) throw new Exception(message);
+        }
+
+        private static MedievalCoreData LoadProductionData()
+        {
+            var r = MedievalCoreData.LoadEmbedded();
+            Assert(r.IsOk, r.IsOk ? "" : r.Error.ToString());
+            return r.Value;
+        }
+
+        private static void Bootstrap_DefaultKeepsLegacyDesk()
+        {
+            Assert(BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity" }, out bool medieval, out string error) && !medieval && error == null,
+                "no args must keep the legacy default");
+            Assert(BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-ruleset", "medieval-city-v1", "-stateVersion", "2" }, out bool selected, out _) && selected,
+                "explicit medieval pair must select medieval");
+            Assert(!BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-ruleset", "medieval-city-v1" }, out _, out _), "missing version must be rejected");
+            Assert(!BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-stateVersion", "2" }, out _, out _), "missing ruleset must be rejected");
+            Assert(!BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-ruleset", "other", "-stateVersion", "2" }, out _, out _), "unknown ruleset must be rejected");
+            Assert(!BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-ruleset", "medieval-city-v1", "-stateVersion", "1" }, out _, out _), "wrong version must be rejected");
+            string desk = File.ReadAllText(Path.Combine(RepoRoot, "unity", "StatuteCity", "Assets", "StatuteCity", "Scripts", "Ui", "DeskView.cs"), new UTF8Encoding(false));
+            Assert(desk.IndexOf("Medieval", StringComparison.Ordinal) < 0, "legacy DeskView was modified for medieval mode");
+        }
+
+        private static MedievalDeskView NewDesk(MedievalCoreData data, out MedievalBridgeSession session, out SlmService service)
+        {
+            var engine = new MedievalEngine(data);
+            session = new MedievalBridgeSession(engine, 77, data);
+            var template = new MedievalTemplateSlmProvider(data);
+            service = new SlmService(template, template, 2000);
+            var go = new GameObject("MedievalDeskSelfCheckView");
+            var panelGo = new GameObject("MedievalSlmCheckPanel");
+            var slmPanel = panelGo.AddComponent<MedievalSlmPanel>();
+            var view = go.AddComponent<MedievalDeskView>();
+            view.Bind(session, service, slmPanel);
+            return view;
+        }
+
+        private static void DestroyDesk(MedievalDeskView view)
+        {
+            if (view == null) return;
+            if (view.Slm != null)
+            {
+                var p = view.Slm.gameObject;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(p); else UnityEngine.Object.DestroyImmediate(p);
+            }
+            if (Application.isPlaying) UnityEngine.Object.Destroy(view.gameObject); else UnityEngine.Object.DestroyImmediate(view.gameObject);
+        }
+
+        private static void MedievalDesk_SubmitsAndRendersOneTurn()
+        {
+            UiSettings.Locale = "ja";
+            UiSettings.TextScaleIndex = 0;
+            UiSettings.ReduceMotion = false;
+            UiSettings.DeveloperMode = false;
+            var data = LoadProductionData();
+            MedievalDeskView view = NewDesk(data, out MedievalBridgeSession session, out _);
+            try
+            {
+                Assert(view.MapView != null && view.MapView.Initialized, "medieval 3D map was not initialized");
+                Assert(view.Documents != null && view.Newspaper != null && view.Ledger != null, "medieval panels missing");
+                Assert(view.LastPublicState != null && view.LastPublicState.Get("rulesetId") != null, "public state not projected");
+                Assert(view.LastPublicState.Get("w") == null && view.LastPublicState.Get("treasury") == null && view.LastPublicState.Get("seed") == null,
+                    "raw hidden state leaked to the integrated desk");
+                int revBefore = session.Revision;
+                view.Documents.SetText("・" + new string('あ', 60));
+                view.Documents.Submit();
+                Assert(session.Revision == revBefore, "over-limit statute changed the state");
+                Assert(!string.IsNullOrEmpty(view.Documents.LastMessage), "over-limit statute gave no message");
+                view.Documents.SetText("井戸掘削を進める");
+                Assert(view.Documents.CurrentText.StartsWith("・", StringComparison.Ordinal), "D11 leading dot missing");
+                view.Documents.Submit();
+                Assert(session.Revision == revBefore + 1, "submit did not advance one revision");
+                Assert(session.State.Turn == 2, "turn did not advance after one submit");
+                Assert(view.Documents.SubmittedTurns == 1, "document panel did not count submit");
+                Assert(view.MapView.Snapshot != null && view.MapView.Snapshot.Turn == 2, "map snapshot was not refreshed");
+                Assert(view.Newspaper.BodyText != null, "newspaper did not render");
+                Assert(view.Documents.CurrentText == "・", "input was not reset after submit");
+                Assert(view.Cameras != null && view.Cameras.Length >= 1 && view.Cameras[0] != null, "desk cameras missing");
+                // Independent visual review is still required; this is only the implementer self-check.
+            }
+            finally
+            {
+                DestroyDesk(view);
+            }
+        }
+
+        private static void DeveloperMode_ControlsMedievalLedger()
+        {
+            UiSettings.DeveloperMode = false;
+            var data = LoadProductionData();
+            MedievalDeskView view = NewDesk(data, out _, out _);
+            try
+            {
+                Assert(!view.LedgerVisible, "ledger must be hidden by default (D12)");
+                UiSettings.DeveloperMode = true;
+                view.Ledger.RefreshVisibility();
+                Assert(view.LedgerVisible, "ledger must appear in developer mode");
+                UiSettings.DeveloperMode = false;
+                view.Ledger.RefreshVisibility();
+                Assert(!view.LedgerVisible, "ledger must hide again when developer mode is off");
+            }
+            finally
+            {
+                DestroyDesk(view);
+            }
+        }
+
+        private static void Strings_HaveMatchingJaAndEnKeys()
+        {
+            string path = Path.Combine(RepoRoot, "unity", "StatuteCity", "Assets", "StatuteCity", "Resources", "Ui", "strings.json");
+            var p = JsonParser.Parse(File.ReadAllText(path, new UTF8Encoding(false)));
+            Assert(p.IsOk, "strings.json parse failed: " + p.Error);
+            JsonValue locales = p.Value.Get("locales");
+            Assert(locales != null && locales.Items.Count == 2, "expected two locales");
+            var maps = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+            foreach (JsonValue loc in locales.Items)
+            {
+                string code = loc.Get("code").StringValue;
+                var map = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (JsonValue e in loc.Get("entries").Items) map[e.Get("key").StringValue] = e.Get("value").StringValue;
+                maps[code] = map;
+            }
+            var en = maps["en"];
+            var ja = maps["ja"];
+            Assert(en.Count == ja.Count, "ja/en key count differs");
+            foreach (var kv in en) Assert(ja.ContainsKey(kv.Key), "missing ja key: " + kv.Key);
+            string[] required =
+            {
+                "medieval.doc.title", "medieval.doc.seal", "medieval.news.masthead", "medieval.news.headline",
+                "medieval.ledger.title", "medieval.hud", "medieval.axis.0", "medieval.axis.15",
+            };
+            foreach (string k in required) Assert(en.ContainsKey(k) && ja.ContainsKey(k) && en[k].Length > 0 && ja[k].Length > 0, "missing medieval desk string: " + k);
+        }
+
+        private static void CaptureDesk(MedievalDeskView view, string path, int width, int height)
+        {
+            Camera[] cams = view.Cameras;
+            Assert(cams != null && cams.Length > 0, "desk cameras missing");
+            Assert(SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null, "no graphics device");
+            var rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4);
+            var resolved = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
+            RenderTexture prevActive = RenderTexture.active;
+            var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+            var prevTargets = new RenderTexture[cams.Length];
+            var prevRects = new Rect[cams.Length];
+            try
+            {
+                for (int i = 0; i < cams.Length; i++)
+                {
+                    Camera cam = cams[i];
+                    if (cam == null) continue;
+                    prevTargets[i] = cam.targetTexture;
+                    prevRects[i] = cam.rect;
+                    cam.targetTexture = rt;
+                    cam.rect = new Rect(0f, 0f, 1f, 1f);
+                    cam.Render();
+                }
+                Graphics.Blit(rt, resolved);
+                RenderTexture.active = resolved;
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                byte[] png = tex.EncodeToPNG();
+                File.WriteAllBytes(path, png);
+            }
+            finally
+            {
+                for (int i = 0; i < cams.Length; i++)
+                {
+                    Camera cam = cams[i];
+                    if (cam == null) continue;
+                    cam.targetTexture = prevTargets[i];
+                    cam.rect = prevRects[i];
+                }
+                RenderTexture.active = prevActive;
+                RenderTexture.ReleaseTemporary(rt);
+                RenderTexture.ReleaseTemporary(resolved);
+                UnityEngine.Object.DestroyImmediate(tex);
+            }
+        }
+
+        private static int DistinctColors(string path)
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            var tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            try
+            {
+                Assert(tex.LoadImage(bytes), "screenshot is not a PNG: " + path);
+                Color32[] px = tex.GetPixels32();
+                var seen = new HashSet<uint>();
+                for (int i = 0; i < px.Length; i += 23) seen.Add(((uint)px[i].r << 16) | ((uint)px[i].g << 8) | px[i].b);
+                return seen.Count;
+            }
+            finally { UnityEngine.Object.DestroyImmediate(tex); }
+        }
+
+        private static void MedievalDesk_LocalizedScreenshots()
+        {
+            var data = LoadProductionData();
+            string dir = Path.Combine(RepoRoot, "out", "medieval-desk");
+            Directory.CreateDirectory(dir);
+            UiSettings.TextScaleIndex = 0;
+            UiSettings.DeveloperMode = false;
+            foreach (string locale in new[] { "ja", "en" })
+            {
+                UiSettings.Locale = locale;
+                MedievalDeskView view = NewDesk(data, out _, out _);
+                try
+                {
+                    view.Documents.SetText("井戸掘削を進める");
+                    view.Documents.Submit();
+                    Assert(view.Session.State.Turn == 2, "screenshot desk submit failed");
+                    string path = Path.Combine(dir, "desk_" + locale + ".png");
+                    CaptureDesk(view, path, 1280, 720);
+                    byte[] bytes = File.ReadAllBytes(path);
+                    Assert(bytes.Length > 10000, "desk screenshot too small: " + path);
+                    Assert(bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47, "desk screenshot is not PNG");
+                    int w = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+                    int h = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+                    Assert(w == 1280 && h == 720, "desk screenshot dimensions changed");
+                    Assert(DistinctColors(path) >= 12, "desk screenshot has too few colours");
+                    Assert(view.Newspaper.HeadlineText.Length > 0, "newspaper headline missing");
+                }
+                finally
+                {
+                    DestroyDesk(view);
+                }
+            }
+        }
+
+        private static void WriteReport()
+        {
+            string dir = Path.Combine(RepoRoot, "out", "medieval-desk");
+            Directory.CreateDirectory(dir);
+            var sb = new StringBuilder();
+            sb.Append("{\n  \"checks\": [\n");
+            for (int i = 0; i < Results.Count; i++)
+            {
+                string d = Results[i].Detail.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n");
+                sb.Append("    { \"name\": \"").Append(Results[i].Name).Append("\", \"passed\": ").Append(Results[i].Passed ? "true" : "false")
+                  .Append(", \"detail\": \"").Append(d).Append("\" }").Append(i + 1 < Results.Count ? "," : "").Append("\n");
+            }
+            sb.Append("  ]\n}\n");
+            File.WriteAllText(Path.Combine(dir, "selfcheck-report.json"), sb.ToString(), new UTF8Encoding(false));
+        }
+    }
+}

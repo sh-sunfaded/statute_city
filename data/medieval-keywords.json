@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "keywords": [
+    {
+      "keyword": "十分金",
+      "axis": 0,
+      "delta": 240,
+      "priority": 20
+    },
+    {
+      "keyword": "年賦貸付",
+      "axis": 1,
+      "delta": 230,
+      "priority": 20
+    },
+    {
+      "keyword": "地割再編",
+      "axis": 2,
+      "delta": 240,
+      "priority": 20
+    },
+    {
+      "keyword": "耐火建築",
+      "axis": 3,
+      "delta": 250,
+      "priority": 20
+    },
+    {
+      "keyword": "石畳舗装",
+      "axis": 4,
+      "delta": 250,
+      "priority": 20
+    },
+    {
+      "keyword": "石畳",
+      "axis": 4,
+      "delta": 100,
+      "priority": 60
+    },
+    {
+      "keyword": "夜警強化",
+      "axis": 5,
+      "delta": 230,
+      "priority": 20
+    },
+    {
+      "keyword": "井戸掘削",
+      "axis": 6,
+      "delta": 240,
+      "priority": 20
+    },
+    {
+      "keyword": "煤煙取締",
+      "axis": 7,
+      "delta": 230,
+      "priority": 20
+    },
+    {
+      "keyword": "空家改修",
+      "axis": 8,
+      "delta": 240,
+      "priority": 20
+    },
+    {
+      "keyword": "市日開催",
+      "axis": 9,
+      "delta": 250,
+      "priority": 20
+    },
+    {
+      "keyword": "寺子屋開設",
+      "axis": 10,
+      "delta": 230,
+      "priority": 20
+    },
+    {
+      "keyword": "関所撤廃",
+      "axis": 11,
+      "delta": 250,
+      "priority": 20
+    },
+    {
+      "keyword": "徒弟制度",
+      "axis": 12,
+      "delta": 230,
+      "priority": 20
+    },
+    {
+      "keyword": "施療院運営",
+      "axis": 13,
+      "delta": 240,
+      "priority": 20
+    },
+    {
+      "keyword": "水車設置",
+      "axis": 14,
+      "delta": 250,
+      "priority": 20
+    },
+    {
+      "keyword": "石工技術",
+      "axis": 15,
+      "delta": 240,
+      "priority": 20
+    },
+    {
+      "keyword": "道路封鎖",
+      "axis": 4,
+      "delta": -450,
+      "priority": 30
+    },
+    {
+      "keyword": "汚水放流",
+      "axis": 7,
+      "delta": -450,
+      "priority": 30
+    },
+    {
+      "keyword": "清流復旧",
+      "axis": 7,
+      "delta": 380,
+      "priority": 30
+    }
+  ]
+}

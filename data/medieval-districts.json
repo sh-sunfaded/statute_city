@@ -1,0 +1,703 @@
+{
+  "version": 1,
+  "districts": [
+    {
+      "id": "castle",
+      "name": "城下",
+      "initialRole": "行政と防衛",
+      "preferredUse": "civic",
+      "axis": 0,
+      "parcelCount": 48,
+      "basePopulation": 800,
+      "baseLandValue": 1800,
+      "baseTax": 105,
+      "baseUpkeep": 30,
+      "growthBias": 10,
+      "roadWeight": 80,
+      "waterWeight": 80,
+      "pollutionBias": 0,
+      "wellCount": 2,
+      "wellSupply": 110,
+      "channelSupply": 60,
+      "floodBias": 20,
+      "buildingTemplates": [
+        {
+          "type": "castle",
+          "material": "stone",
+          "use": "civic"
+        },
+        {
+          "type": "townhall",
+          "material": "stone",
+          "use": "civic"
+        },
+        {
+          "type": "barracks",
+          "material": "stone",
+          "use": "civic"
+        },
+        {
+          "type": "wellhouse",
+          "material": "wood",
+          "use": "civic"
+        }
+      ]
+    },
+    {
+      "id": "market",
+      "name": "市場",
+      "initialRole": "商業と交易",
+      "preferredUse": "commercial",
+      "axis": 9,
+      "parcelCount": 48,
+      "basePopulation": 1200,
+      "baseLandValue": 2400,
+      "baseTax": 120,
+      "baseUpkeep": 40,
+      "growthBias": 30,
+      "roadWeight": 100,
+      "waterWeight": 90,
+      "pollutionBias": 40,
+      "wellCount": 2,
+      "wellSupply": 130,
+      "channelSupply": 80,
+      "floodBias": 40,
+      "buildingTemplates": [
+        {
+          "type": "market",
+          "material": "wood",
+          "use": "commercial"
+        },
+        {
+          "type": "merchanthouse",
+          "material": "brick",
+          "use": "commercial"
+        },
+        {
+          "type": "warehouse",
+          "material": "wood",
+          "use": "warehouse"
+        },
+        {
+          "type": "tavern",
+          "material": "wood",
+          "use": "commercial"
+        }
+      ]
+    },
+    {
+      "id": "artisan",
+      "name": "職人町",
+      "initialRole": "手工業",
+      "preferredUse": "workshop",
+      "axis": 9,
+      "parcelCount": 48,
+      "basePopulation": 900,
+      "baseLandValue": 1500,
+      "baseTax": 100,
+      "baseUpkeep": 30,
+      "growthBias": 20,
+      "roadWeight": 80,
+      "waterWeight": 100,
+      "pollutionBias": 120,
+      "wellCount": 1,
+      "wellSupply": 100,
+      "channelSupply": 120,
+      "floodBias": 30,
+      "buildingTemplates": [
+        {
+          "type": "workshop",
+          "material": "wood",
+          "use": "workshop"
+        },
+        {
+          "type": "smithy",
+          "material": "stone",
+          "use": "workshop"
+        },
+        {
+          "type": "sawmill",
+          "material": "wood",
+          "use": "workshop"
+        },
+        {
+          "type": "watermill",
+          "material": "wood",
+          "use": "workshop"
+        }
+      ]
+    },
+    {
+      "id": "residential",
+      "name": "住宅町",
+      "initialRole": "居住",
+      "preferredUse": "residential",
+      "axis": 8,
+      "parcelCount": 48,
+      "basePopulation": 1400,
+      "baseLandValue": 1300,
+      "baseTax": 90,
+      "baseUpkeep": 20,
+      "growthBias": 40,
+      "roadWeight": 70,
+      "waterWeight": 90,
+      "pollutionBias": 0,
+      "wellCount": 2,
+      "wellSupply": 120,
+      "channelSupply": 50,
+      "floodBias": 10,
+      "buildingTemplates": [
+        {
+          "type": "house",
+          "material": "wood",
+          "use": "residential"
+        },
+        {
+          "type": "tenement",
+          "material": "wood",
+          "use": "residential"
+        },
+        {
+          "type": "sharedwell",
+          "material": "wood",
+          "use": "residential"
+        }
+      ]
+    },
+    {
+      "id": "riverside",
+      "name": "河岸",
+      "initialRole": "輸送と保管",
+      "preferredUse": "warehouse",
+      "axis": 4,
+      "parcelCount": 48,
+      "basePopulation": 700,
+      "baseLandValue": 1400,
+      "baseTax": 100,
+      "baseUpkeep": 35,
+      "growthBias": 10,
+      "roadWeight": 90,
+      "waterWeight": 120,
+      "pollutionBias": 80,
+      "wellCount": 1,
+      "wellSupply": 90,
+      "channelSupply": 150,
+      "floodBias": 220,
+      "buildingTemplates": [
+        {
+          "type": "pier",
+          "material": "wood",
+          "use": "warehouse"
+        },
+        {
+          "type": "warehouse",
+          "material": "wood",
+          "use": "warehouse"
+        },
+        {
+          "type": "dock",
+          "material": "wood",
+          "use": "warehouse"
+        },
+        {
+          "type": "sluice",
+          "material": "stone",
+          "use": "warehouse"
+        }
+      ]
+    },
+    {
+      "id": "temple",
+      "name": "寺町",
+      "initialRole": "文化と救済",
+      "preferredUse": "civic",
+      "axis": 10,
+      "parcelCount": 48,
+      "basePopulation": 600,
+      "baseLandValue": 1200,
+      "baseTax": 80,
+      "baseUpkeep": 25,
+      "growthBias": 5,
+      "roadWeight": 70,
+      "waterWeight": 80,
+      "pollutionBias": 0,
+      "wellCount": 1,
+      "wellSupply": 100,
+      "channelSupply": 50,
+      "floodBias": 10,
+      "buildingTemplates": [
+        {
+          "type": "temple",
+          "material": "stone",
+          "use": "civic"
+        },
+        {
+          "type": "school",
+          "material": "brick",
+          "use": "civic"
+        },
+        {
+          "type": "infirmary",
+          "material": "wood",
+          "use": "civic"
+        },
+        {
+          "type": "graveyard",
+          "material": "stone",
+          "use": "civic"
+        }
+      ]
+    },
+    {
+      "id": "farm",
+      "name": "農地",
+      "initialRole": "食料と資源",
+      "preferredUse": "farm",
+      "axis": 14,
+      "parcelCount": 48,
+      "basePopulation": 500,
+      "baseLandValue": 900,
+      "baseTax": 70,
+      "baseUpkeep": 20,
+      "growthBias": 15,
+      "roadWeight": 60,
+      "waterWeight": 110,
+      "pollutionBias": 20,
+      "wellCount": 1,
+      "wellSupply": 80,
+      "channelSupply": 90,
+      "floodBias": 60,
+      "buildingTemplates": [
+        {
+          "type": "farm",
+          "material": "wood",
+          "use": "farm"
+        },
+        {
+          "type": "pasture",
+          "material": "wood",
+          "use": "farm"
+        },
+        {
+          "type": "mill",
+          "material": "wood",
+          "use": "farm"
+        },
+        {
+          "type": "woodshed",
+          "material": "wood",
+          "use": "farm"
+        }
+      ]
+    },
+    {
+      "id": "outer",
+      "name": "外町",
+      "initialRole": "通商と滞在",
+      "preferredUse": "trade",
+      "axis": 11,
+      "parcelCount": 48,
+      "basePopulation": 600,
+      "baseLandValue": 1100,
+      "baseTax": 95,
+      "baseUpkeep": 25,
+      "growthBias": 20,
+      "roadWeight": 85,
+      "waterWeight": 75,
+      "pollutionBias": 30,
+      "wellCount": 1,
+      "wellSupply": 95,
+      "channelSupply": 60,
+      "floodBias": 30,
+      "buildingTemplates": [
+        {
+          "type": "inn",
+          "material": "wood",
+          "use": "commercial"
+        },
+        {
+          "type": "gatehouse",
+          "material": "stone",
+          "use": "commercial"
+        },
+        {
+          "type": "tradinghouse",
+          "material": "brick",
+          "use": "commercial"
+        },
+        {
+          "type": "stable",
+          "material": "wood",
+          "use": "commercial"
+        }
+      ]
+    }
+  ],
+  "buildings": [
+    {
+      "type": "castle",
+      "material": "stone",
+      "use": "civic",
+      "cost": 400,
+      "upkeep": 10,
+      "initialAge": 30,
+      "conditions": [
+        "D700",
+        "R",
+        "W"
+      ]
+    },
+    {
+      "type": "townhall",
+      "material": "stone",
+      "use": "civic",
+      "cost": 320,
+      "upkeep": 8,
+      "initialAge": 24,
+      "conditions": [
+        "D700",
+        "R",
+        "W"
+      ]
+    },
+    {
+      "type": "barracks",
+      "material": "stone",
+      "use": "civic",
+      "cost": 240,
+      "upkeep": 7,
+      "initialAge": 18,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "wellhouse",
+      "material": "wood",
+      "use": "civic",
+      "cost": 90,
+      "upkeep": 3,
+      "initialAge": 12,
+      "conditions": [
+        "D500"
+      ]
+    },
+    {
+      "type": "market",
+      "material": "wood",
+      "use": "commercial",
+      "cost": 140,
+      "upkeep": 5,
+      "initialAge": 10,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "merchanthouse",
+      "material": "brick",
+      "use": "commercial",
+      "cost": 260,
+      "upkeep": 7,
+      "initialAge": 14,
+      "conditions": [
+        "D700",
+        "R",
+        "L1200"
+      ]
+    },
+    {
+      "type": "warehouse",
+      "material": "wood",
+      "use": "warehouse",
+      "cost": 180,
+      "upkeep": 5,
+      "initialAge": 12,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "tavern",
+      "material": "wood",
+      "use": "commercial",
+      "cost": 110,
+      "upkeep": 4,
+      "initialAge": 8,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "workshop",
+      "material": "wood",
+      "use": "workshop",
+      "cost": 120,
+      "upkeep": 4,
+      "initialAge": 10,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "smithy",
+      "material": "stone",
+      "use": "workshop",
+      "cost": 200,
+      "upkeep": 6,
+      "initialAge": 12,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "sawmill",
+      "material": "wood",
+      "use": "workshop",
+      "cost": 160,
+      "upkeep": 5,
+      "initialAge": 10,
+      "conditions": [
+        "D500",
+        "R",
+        "W"
+      ]
+    },
+    {
+      "type": "watermill",
+      "material": "wood",
+      "use": "workshop",
+      "cost": 220,
+      "upkeep": 6,
+      "initialAge": 14,
+      "conditions": [
+        "D500",
+        "W"
+      ]
+    },
+    {
+      "type": "house",
+      "material": "wood",
+      "use": "residential",
+      "cost": 80,
+      "upkeep": 2,
+      "initialAge": 8,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "tenement",
+      "material": "wood",
+      "use": "residential",
+      "cost": 110,
+      "upkeep": 3,
+      "initialAge": 12,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "sharedwell",
+      "material": "wood",
+      "use": "residential",
+      "cost": 70,
+      "upkeep": 2,
+      "initialAge": 14,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "pier",
+      "material": "wood",
+      "use": "warehouse",
+      "cost": 130,
+      "upkeep": 4,
+      "initialAge": 12,
+      "conditions": [
+        "D500",
+        "R",
+        "W"
+      ]
+    },
+    {
+      "type": "dock",
+      "material": "wood",
+      "use": "warehouse",
+      "cost": 150,
+      "upkeep": 5,
+      "initialAge": 10,
+      "conditions": [
+        "D500",
+        "W"
+      ]
+    },
+    {
+      "type": "sluice",
+      "material": "stone",
+      "use": "warehouse",
+      "cost": 260,
+      "upkeep": 7,
+      "initialAge": 16,
+      "conditions": [
+        "D500",
+        "W"
+      ]
+    },
+    {
+      "type": "temple",
+      "material": "stone",
+      "use": "civic",
+      "cost": 300,
+      "upkeep": 7,
+      "initialAge": 28,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "school",
+      "material": "brick",
+      "use": "civic",
+      "cost": 240,
+      "upkeep": 6,
+      "initialAge": 14,
+      "conditions": [
+        "D700",
+        "R"
+      ]
+    },
+    {
+      "type": "infirmary",
+      "material": "wood",
+      "use": "civic",
+      "cost": 170,
+      "upkeep": 5,
+      "initialAge": 12,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "graveyard",
+      "material": "stone",
+      "use": "civic",
+      "cost": 150,
+      "upkeep": 4,
+      "initialAge": 20,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "farm",
+      "material": "wood",
+      "use": "farm",
+      "cost": 70,
+      "upkeep": 2,
+      "initialAge": 10,
+      "conditions": [
+        "D500",
+        "W"
+      ]
+    },
+    {
+      "type": "pasture",
+      "material": "wood",
+      "use": "farm",
+      "cost": 60,
+      "upkeep": 2,
+      "initialAge": 8,
+      "conditions": [
+        "D500",
+        "W"
+      ]
+    },
+    {
+      "type": "mill",
+      "material": "wood",
+      "use": "farm",
+      "cost": 150,
+      "upkeep": 4,
+      "initialAge": 12,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "woodshed",
+      "material": "wood",
+      "use": "farm",
+      "cost": 65,
+      "upkeep": 2,
+      "initialAge": 9,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "inn",
+      "material": "wood",
+      "use": "commercial",
+      "cost": 130,
+      "upkeep": 4,
+      "initialAge": 11,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    },
+    {
+      "type": "gatehouse",
+      "material": "stone",
+      "use": "commercial",
+      "cost": 230,
+      "upkeep": 6,
+      "initialAge": 22,
+      "conditions": [
+        "D700",
+        "R"
+      ]
+    },
+    {
+      "type": "tradinghouse",
+      "material": "brick",
+      "use": "commercial",
+      "cost": 280,
+      "upkeep": 8,
+      "initialAge": 15,
+      "conditions": [
+        "D700",
+        "R",
+        "L1200"
+      ]
+    },
+    {
+      "type": "stable",
+      "material": "wood",
+      "use": "commercial",
+      "cost": 100,
+      "upkeep": 3,
+      "initialAge": 9,
+      "conditions": [
+        "D500",
+        "R"
+      ]
+    }
+  ]
+}

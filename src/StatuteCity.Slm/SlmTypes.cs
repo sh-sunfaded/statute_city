@@ -47,9 +47,31 @@ namespace StatuteCity.Slm
         /// </summary>
         public string Diagnostics;
 
+        /// <summary>Medieval ruleset id. Null/empty keeps the legacy key formula and behavior exactly.</summary>
+        public string RulesetId;
+        /// <summary>Medieval state version. Zero for legacy requests.</summary>
+        public int StateVersion;
+        /// <summary>Confirmed public turn for a medieval request; zero for legacy requests.</summary>
+        public int Turn;
+        /// <summary>Canonical raw-state integrity hash for a medieval request; null for legacy requests.</summary>
+        public string StateHash;
+        /// <summary>Allowlisted public state JSON (never a raw MedievalState) for a medieval request.</summary>
+        public string StateJson;
+
+        public bool IsMedieval
+        {
+            get { return !string.IsNullOrEmpty(RulesetId); }
+        }
+
         public string Key
         {
-            get { return StateSerializer.Sha256Hex(Kind + "\n" + Prompt); }
+            get
+            {
+                if (!IsMedieval) return StateSerializer.Sha256Hex(Kind + "\n" + Prompt);
+                return StateSerializer.Sha256Hex(Kind + "\n" + RulesetId + "\n"
+                    + StateVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n"
+                    + (StateHash ?? "") + "\n" + Prompt);
+            }
         }
     }
 

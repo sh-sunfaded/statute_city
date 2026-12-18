@@ -23,6 +23,7 @@ namespace StatuteCity.Testing
                 errors.Add("no state");
                 return errors;
             }
+            bool medieval = state.Get("rulesetId") != null;
             foreach (var m in expect.Members)
             {
                 switch (m.Key)
@@ -42,7 +43,18 @@ namespace StatuteCity.Testing
                         Compare(errors, m.Key, m.Value, ZoneField(state, m.Key == "indicators" ? "indicator" : "strictness"));
                         break;
                     case "stateHash":
+                        if (medieval) continue; // raw-state hash is checked by BatchRunner against the bridge's stateHash
                         Compare(errors, m.Key, m.Value, JsonValue.Str(Hash(state)));
+                        break;
+                    case "rulesetId":
+                    case "stateVersion":
+                        Compare(errors, m.Key, m.Value, state.Get(m.Key));
+                        break;
+                    case "buildingCount":
+                        Compare(errors, m.Key, m.Value, JsonValue.Int(ArrayCount(state.Get("buildings"))));
+                        break;
+                    case "districtCount":
+                        Compare(errors, m.Key, m.Value, JsonValue.Int(ArrayCount(state.Get("districts"))));
                         break;
                     case "statutes":
                         CheckStatutes(errors, m.Value, state.Get("statutes"));
@@ -53,6 +65,11 @@ namespace StatuteCity.Testing
                 }
             }
             return errors;
+        }
+
+        private static int ArrayCount(JsonValue v)
+        {
+            return v != null && v.Kind == JsonKind.Array ? v.Items.Count : 0;
         }
 
         /// <summary>The given field of every zone, as an array in zone order.</summary>

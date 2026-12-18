@@ -125,6 +125,13 @@ namespace StatuteCity.Testing
                 report.Errors.Add("either a launch command or --attach is required");
                 return report;
             }
+            bool anyMedieval = scenarios.Any(x => x.sc.IsMedieval);
+            bool anyLegacy = scenarios.Any(x => !x.sc.IsMedieval);
+            if (anyMedieval && anyLegacy)
+            {
+                report.Errors.Add("legacy and medieval scenarios must use separate scenario directories/processes");
+                return report;
+            }
             Directory.CreateDirectory(o.WorkDirectory);
 
             BridgeProcess primaryProcess = null;
@@ -141,7 +148,8 @@ namespace StatuteCity.Testing
             }
             else
             {
-                var p = await BridgeProcess.Launch(o.Launch, Path.Combine(o.WorkDirectory, "bridge-a.json"), o.StartupTimeout);
+                var launch = WithRulesetArgs(o.Launch, scenarios);
+                var p = await BridgeProcess.Launch(launch, Path.Combine(o.WorkDirectory, "bridge-a.json"), o.StartupTimeout);
                 if (!p.IsOk)
                 {
                     report.Errors.Add("process A: " + p.Error.Message);
@@ -188,7 +196,7 @@ namespace StatuteCity.Testing
                         a.Errors.Add("separate-process check needs a launch command (attach mode cannot start a second process)");
                         continue;
                     }
-                    var p = await BridgeProcess.Launch(o.Launch, Path.Combine(o.WorkDirectory, "bridge-b.json"), o.StartupTimeout);
+                    var p = await BridgeProcess.Launch(WithRulesetArgs(o.Launch, new List<(string, Scenario)> { (file, sc) }), Path.Combine(o.WorkDirectory, "bridge-b.json"), o.StartupTimeout);
                     if (!p.IsOk)
                     {
                         a.Errors.Add("process B: " + p.Error.Message);
@@ -218,6 +226,26 @@ namespace StatuteCity.Testing
             return report;
         }
 
+        private static List<string> WithRulesetArgs(List<string> launch, List<(string file, Scenario sc)> scenarios)
+        {
+            var list = new List<string>(launch);
+            if (scenarios == null || scenarios.Count == 0 || !scenarios[0].sc.IsMedieval) return list;
+            bool hostDll = list.Any(a => a.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || a.IndexOf("BridgeHost", StringComparison.OrdinalIgnoreCase) >= 0);
+            string id = scenarios[0].sc.RulesetId;
+            string ver = scenarios[0].sc.StateVersion.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (hostDll)
+            {
+                list.Add("--ruleset"); list.Add(id);
+                list.Add("--state-version"); list.Add(ver);
+            }
+            else
+            {
+                list.Add("-ruleset"); list.Add(id);
+                list.Add("-stateVersion"); list.Add(ver);
+            }
+            return list;
+        }
+
         /// <summary>The SLM layer is advisory: its answers must be well formed and must leave the state untouched.</summary>
         private static async Task CheckSlm(BridgeClient client, IEnumerable<string> statutes, int turn, string lawHash, ScenarioOutcome o)
         {
@@ -243,6 +271,13 @@ namespace StatuteCity.Testing
                 o.Errors.Add("/reset failed: " + r);
                 return o;
             }
+            if (sc.IsMedieval)
+            {
+                if (r.Body.Get("rulesetId") == null || !string.Equals(r.Body.Get("rulesetId").StringValue, sc.RulesetId, StringComparison.Ordinal))
+                    o.Errors.Add("ruleset mismatch: expected " + sc.RulesetId + ", response " + r);
+                if (r.Body.Get("stateVersion") == null || r.Body.Get("stateVersion").IntValue != sc.StateVersion)
+                    o.Errors.Add("stateVersion mismatch: expected " + sc.StateVersion + ", response " + r);
+            }
             for (int i = 0; i < sc.Turns.Count; i++)
             {
                 var l = await client.Law(sc.Turns[i]);
@@ -262,10 +297,24 @@ namespace StatuteCity.Testing
             JsonValue state = st.Body.Get("state");
             string reported = st.Body.Get("stateHash")?.StringValue;
             o.StateHash = reported;
-            // The hash the bridge reports must be the hash of the state it returned (end-to-end integrity).
-            if (!string.Equals(reported, ScenarioChecker.Hash(state), StringComparison.Ordinal))
+            if (sc.IsMedieval)
             {
-                o.Errors.Add("stateHash does not match the returned state");
+                if (state == null || state.Get("rulesetId") == null || !string.Equals(state.Get("rulesetId").StringValue, sc.RulesetId, StringComparison.Ordinal))
+                    o.Errors.Add("returned medieval state ruleset does not match " + sc.RulesetId);
+                if (state == null || state.Get("stateVersion") == null || state.Get("stateVersion").IntValue != sc.StateVersion)
+                    o.Errors.Add("returned medieval state version does not match " + sc.StateVersion);
+                JsonValue expectedHash = sc.Expect == null ? null : sc.Expect.Get("stateHash");
+                if (expectedHash != null && expectedHash.Kind == JsonKind.String &&
+                    !string.Equals(reported, expectedHash.StringValue, StringComparison.Ordinal))
+                    o.Errors.Add("stateHash: expected " + expectedHash.StringValue + ", got " + reported);
+            }
+            else
+            {
+                // The hash the bridge reports must be the hash of the state it returned (end-to-end integrity).
+                if (!string.Equals(reported, ScenarioChecker.Hash(state), StringComparison.Ordinal))
+                {
+                    o.Errors.Add("stateHash does not match the returned state");
+                }
             }
             o.Errors.AddRange(ScenarioChecker.Check(sc.Expect, state));
             return o;
