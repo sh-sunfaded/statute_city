@@ -22,47 +22,6 @@ namespace StatuteCity.Core.Tests
             return r.Value;
         }
 
-        // A3 uses the existing canonical JSON writer as a temporary snapshot; A4 switches this to MedievalStateSerializer.
-        private static string Snapshot(MedievalState s)
-        {
-            var sb = new StringBuilder();
-            sb.Append("seed=").Append(s.Seed.ToString(CultureInfo.InvariantCulture)).Append('|');
-            sb.Append("turn=").Append(s.Turn.ToString(CultureInfo.InvariantCulture)).Append('|');
-            for (int i = 0; i < s.Districts.Count; i++)
-            {
-                MedievalDistrict d = s.Districts[i];
-                sb.Append("D:").Append(d.Id).Append(':').Append(d.Role).Append(':').Append(d.Population.ToString(CultureInfo.InvariantCulture));
-                sb.Append(':').Append(d.LandValue.ToString(CultureInfo.InvariantCulture)).Append('|');
-            }
-            for (int i = 0; i < s.Parcels.Count; i++)
-            {
-                MedievalParcel p = s.Parcels[i];
-                sb.Append("P:").Append(p.Id).Append(':').Append(p.BuildingId ?? "").Append('|');
-            }
-            for (int i = 0; i < s.Buildings.Count; i++)
-            {
-                MedievalBuilding b = s.Buildings[i];
-                sb.Append("B:").Append(b.Id).Append(':').Append(b.Material).Append(':').Append(b.Use).Append(':');
-                sb.Append(b.Condition.ToString(CultureInfo.InvariantCulture)).Append('|');
-            }
-            for (int i = 0; i < s.Roads.Count; i++)
-            {
-                MedievalRoadEdge e = s.Roads[i];
-                sb.Append("R:").Append(e.Id).Append(':').Append(e.From).Append(':').Append(e.To).Append(':');
-                sb.Append(e.Distance.ToString(CultureInfo.InvariantCulture)).Append(':').Append(e.Capacity.ToString(CultureInfo.InvariantCulture));
-                sb.Append(':').Append(e.IsBridge ? "1" : "0").Append('|');
-            }
-            for (int i = 0; i < s.WaterNodes.Count; i++)
-            {
-                MedievalWaterNode n = s.WaterNodes[i];
-                sb.Append("W:").Append(n.Id).Append(':').Append(n.DistrictId).Append(':').Append(n.Kind).Append(':');
-                sb.Append(n.Supply.ToString(CultureInfo.InvariantCulture)).Append(':').Append(n.Pollution.ToString(CultureInfo.InvariantCulture));
-                for (int u = 0; u < n.Upstream.Count; u++) sb.Append(',').Append(n.Upstream[u]);
-                sb.Append('|');
-            }
-            return sb.ToString();
-        }
-
         private static MedievalState Gen(MedievalCoreData data, int seed)
         {
             var r = MedievalCityGenerator.Generate(data, seed);
@@ -76,7 +35,7 @@ namespace StatuteCity.Core.Tests
             MedievalCoreData data = LoadData();
             MedievalState a = Gen(data, 4242);
             MedievalState b = Gen(data, 4242);
-            Assert.Equal(Snapshot(a), Snapshot(b));
+            Assert.Equal(MedievalStateSerializer.ToCanonicalJson(a), MedievalStateSerializer.ToCanonicalJson(b));
             Assert.Equal(MedievalConstants.RulesetId, a.RulesetId);
             Assert.Equal(MedievalConstants.StateVersion, a.StateVersion);
             Assert.Equal(240, a.Buildings.Count);
@@ -84,7 +43,7 @@ namespace StatuteCity.Core.Tests
             MedievalState other = Gen(data, 4243);
             Assert.Equal(240, other.Buildings.Count);
             Assert.Equal(144, EmptyParcels(other));
-            Assert.NotEqual(Snapshot(a), Snapshot(other));
+            Assert.NotEqual(MedievalStateSerializer.ToCanonicalJson(a), MedievalStateSerializer.ToCanonicalJson(other));
             // The district structure is the same; only generation parameters driven by the seed differ.
             Assert.Equal(a.Districts.Count, other.Districts.Count);
             for (int i = 0; i < a.Districts.Count; i++)
@@ -166,7 +125,7 @@ namespace StatuteCity.Core.Tests
             };
             Array.Reverse(reversed.DistrictConfigs);
             MedievalState other = Gen(reversed, 4242);
-            Assert.Equal(Snapshot(normal), Snapshot(other));
+            Assert.Equal(MedievalStateSerializer.ToCanonicalJson(normal), MedievalStateSerializer.ToCanonicalJson(other));
 
             // Every building ID is district-id/parcel-id/building-type from its position and use.
             foreach (MedievalBuilding b in normal.Buildings)
