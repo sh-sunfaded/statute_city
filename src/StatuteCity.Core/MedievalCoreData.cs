@@ -117,14 +117,23 @@ namespace StatuteCity.Core
         public List<MedievalBuildingTemplate> BuildingTemplates = new List<MedievalBuildingTemplate>();
     }
 
+    public sealed class MedievalKeyword
+    {
+        public string Keyword;
+        public int Axis;
+        public int Delta;
+        public int Priority;
+    }
+
     /// <summary>
-    /// Core data of plan A. The balance and districts are A-only test data loaded from test fixtures; this class
-    /// deliberately has no embedded production resources (C1 decides those).
+    /// Core data of plan A. The balance, districts and keywords are A-only test data loaded from test fixtures; this
+    /// class deliberately has no embedded production resources (C1 decides those).
     /// </summary>
     public sealed class MedievalCoreData
     {
         public MedievalBalance Balance;
         public MedievalDistrictConfig[] DistrictConfigs = new MedievalDistrictConfig[0];
+        public MedievalKeyword[] Keywords = new MedievalKeyword[0];
 
         public static readonly string[] ApprovedNames = { "城下", "市場", "職人町", "住宅町", "河岸", "寺町", "農地", "外町" };
         public static readonly string[] ApprovedIds = { "castle", "market", "artisan", "residential", "riverside", "temple", "farm", "outer" };
@@ -136,6 +145,47 @@ namespace StatuteCity.Core
             var d = ParseDistricts(districtsJson);
             if (!d.IsOk) return Result<MedievalCoreData>.Fail(d.Error);
             return Result<MedievalCoreData>.Ok(new MedievalCoreData { Balance = b.Value, DistrictConfigs = d.Value });
+        }
+
+        public static Result<MedievalCoreData> FromJson(string balanceJson, string districtsJson, string keywordsJson)
+        {
+            var b = ParseBalance(balanceJson);
+            if (!b.IsOk) return Result<MedievalCoreData>.Fail(b.Error);
+            var d = ParseDistricts(districtsJson);
+            if (!d.IsOk) return Result<MedievalCoreData>.Fail(d.Error);
+            var k = ParseKeywords(keywordsJson);
+            if (!k.IsOk) return Result<MedievalCoreData>.Fail(k.Error);
+            return Result<MedievalCoreData>.Ok(new MedievalCoreData { Balance = b.Value, DistrictConfigs = d.Value, Keywords = k.Value });
+        }
+
+        public static Result<MedievalKeyword[]> ParseKeywords(string json)
+        {
+            var p = JsonParser.Parse(json);
+            if (!p.IsOk) return Result<MedievalKeyword[]>.Fail(ErrorCodes.InvalidData, "medieval-keywords.json: " + p.Error.Message);
+            var r = new Reader("medieval-keywords.json");
+            JsonValue arr = r.Arr(p.Value, "keywords");
+            if (r.Error != null) return Result<MedievalKeyword[]>.Fail(ErrorCodes.InvalidData, r.Error);
+            var list = new List<MedievalKeyword>(arr.Items.Count);
+            for (int i = 0; i < arr.Items.Count; i++)
+            {
+                JsonValue o = arr.Items[i];
+                string kw = r.Str(o, "keyword");
+                int axis = r.Int(o, "axis", 0, MedievalConstants.AxisCount - 1);
+                int delta = r.Int(o, "delta", -1000000, 1000000);
+                int prio = r.Int(o, "priority", -1000000, 1000000);
+                if (r.Error != null) return Result<MedievalKeyword[]>.Fail(ErrorCodes.InvalidData, r.Error);
+                var n = TextNormalizer.Nfkc(kw);
+                if (!n.IsOk) return Result<MedievalKeyword[]>.Fail(n.Error);
+                if (n.Value.Length == 0) return Result<MedievalKeyword[]>.Fail(ErrorCodes.InvalidData, "medieval-keywords.json: empty keyword at index " + i);
+                list.Add(new MedievalKeyword { Keyword = n.Value, Axis = axis, Delta = delta, Priority = prio });
+            }
+            list.Sort((a, b) => string.CompareOrdinal(a.Keyword, b.Keyword));
+            for (int i = 1; i < list.Count; i++)
+            {
+                if (string.Equals(list[i - 1].Keyword, list[i].Keyword, StringComparison.Ordinal))
+                    return Result<MedievalKeyword[]>.Fail(ErrorCodes.InvalidData, "medieval-keywords.json: duplicate keyword '" + list[i].Keyword + "' (after NFKC)");
+            }
+            return Result<MedievalKeyword[]>.Ok(list.ToArray());
         }
 
         private static Result<MedievalBalance> ParseBalance(string json)
