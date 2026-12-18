@@ -27,8 +27,11 @@ namespace StatuteCity.Game.Ui
         private TMP_InputField _input;
         private TextMeshProUGUI _counter, _ria, _message, _caption;
         private UnityEngine.UI.Button _seal;
-        private RectTransform _sealFace, _imprint;
+        private RectTransform _sealFace, _sealShadow, _imprint, _bleed;
+        private UnityEngine.UI.Image _bleedImage;
         private CanvasGroup _imprintGroup;
+        private Tween _imprintFade;
+        private Vector3 _sealRest;
         private UnityEngine.UI.Image _dim;
         private string _previewedText;
         private int _previewedCaret = -1;
@@ -46,7 +49,9 @@ namespace StatuteCity.Game.Ui
         private void Build(Transform parent)
         {
             Paper = UiFactory.Paper("Documents", parent, 18f, 14f);
-            RectTransform c = UiFactory.ScrollContent(Paper);
+            // The input scrolls in the upper part; the counter, the RIA preview and the seal are a footer pinned to the bottom,
+            // so they stay in view on a short paper and with large text (device check findings 2 and 5).
+            RectTransform c = UiFactory.ScrollWithFooter(Paper, 8f, out RectTransform footer);
             UiFactory.VStack(c, 6f);
 
             var title = UiFactory.Text("Title", c, UiFonts.SansRegular, UiTheme.PanelTitleSize, UiTheme.InkSoft, TextAlignmentOptions.TopLeft, 0.3f);
@@ -57,7 +62,7 @@ namespace StatuteCity.Game.Ui
             // --- the input (TMP_InputField, multi-line) ---
             var field = UiFactory.Image("Input", c, UiTheme.WithAlpha(UiTheme.Ink, 0.04f), PaperArt.Rounded, true);
             field.raycastTarget = true;
-            UiFactory.Layout(field, 120f, 1f, 80f);
+            UiFactory.Layout(field, 120f, 1f, 64f);
             var border = UiFactory.Image("Border", field.transform, UiTheme.InkFaint, PaperArt.Rounded, true);
             UiFactory.Stretch(border.rectTransform);
             border.fillCenter = false;
@@ -83,50 +88,54 @@ namespace StatuteCity.Game.Ui
             _input.pointSize = UiTheme.StatuteInputSize * UiSettings.TextScale;
             _input.onValueChanged.AddListener(_ => Refresh());
 
-            _counter = UiFactory.Text("Counter", c, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft);
-
-            UiFactory.Rule("Rule", c, UiTheme.InkFaint);
-            var riaLabel = UiFactory.Text("RiaLabel", c, UiFonts.SansRegular, UiTheme.SectionLabelSize, UiTheme.InkSoft, TextAlignmentOptions.TopLeft, 0.2f);
+            // --- the footer: counter, RIA and notes on the left, the seal on the right ---
+            var row = UiFactory.HStack(footer, 12f, TextAnchor.LowerLeft);
+            row.childForceExpandHeight = false;
+            var info = UiFactory.Rect("Info", footer);
+            info.gameObject.AddComponent<UnityEngine.UI.LayoutElement>().flexibleWidth = 1f;
+            UiFactory.VStack(info, 3f);
+            _counter = UiFactory.Text("Counter", info, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft);
+            UiFactory.Rule("Rule", info, UiTheme.InkFaint);
+            var riaLabel = UiFactory.Text("RiaLabel", info, UiFonts.SansRegular, UiTheme.SectionLabelSize, UiTheme.InkSoft, TextAlignmentOptions.TopLeft, 0.2f);
             riaLabel.text = "影響の見込み (RIA)";
-            _ria = UiFactory.Text("Ria", c, UiFonts.SansRegular, UiTheme.NoteSize, UiTheme.Ink, TextAlignmentOptions.TopLeft, 0f, 1.5f);
-            UiFactory.Layout(_ria, -1f, 1f, 40f);
-            var caveat = UiFactory.Text("Caveat", c, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft);
+            _ria = UiFactory.Text("Ria", info, UiFonts.SansRegular, UiTheme.NoteSize, UiTheme.Ink, TextAlignmentOptions.TopLeft, 0f, 1.5f);
+            var caveat = UiFactory.Text("Caveat", info, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft);
             caveat.text = "※ 見込みは曖昧さの分だけ割り引いた値で、当てにならない場合がある";
-            _message = UiFactory.Text("Message", c, UiFonts.SansRegular, UiTheme.NoteSize, UiTheme.Warning);
+            _message = UiFactory.Text("Message", info, UiFonts.SansRegular, UiTheme.NoteSize, UiTheme.Warning);
+            _message.gameObject.SetActive(false);
 
-            // --- the seal row, pinned to the bottom of the paper outside the scroll view so it is always in reach ---
-            const float sealRowH = DeskConstants.SealSize + 20f;   // the seal, its 4-unit rim and its soft shadow
-            var row = UiFactory.Rect("SealRow", Paper.Content);
-            row.anchorMin = new Vector2(0f, 0f);
-            row.anchorMax = new Vector2(1f, 0f);
-            row.pivot = new Vector2(0.5f, 0f);
-            row.sizeDelta = new Vector2(0f, sealRowH);
-            row.anchoredPosition = Vector2.zero;
-            var scrollView = (RectTransform)c.parent;
-            scrollView.offsetMin = new Vector2(scrollView.offsetMin.x, sealRowH + 4f);
-            _caption = UiFactory.Text("Caption", row, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft, TextAlignmentOptions.Right);
+            float s = DeskConstants.SealSize;
+            var sealColumn = UiFactory.Rect("SealColumn", footer);
+            var sle = sealColumn.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+            sle.preferredWidth = s + 16f;
+            sle.minWidth = s + 16f;
+            sle.preferredHeight = s + 34f;   // the seal, its rim and its caption
+            _caption = UiFactory.Text("Caption", sealColumn, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft, TextAlignmentOptions.Bottom);
             _caption.rectTransform.anchorMin = new Vector2(0f, 0f);
-            _caption.rectTransform.anchorMax = new Vector2(1f, 1f);
-            _caption.rectTransform.offsetMin = new Vector2(0f, 0f);
-            _caption.rectTransform.offsetMax = new Vector2(-(DeskConstants.SealSize + 14f), 0f);
-            _caption.alignment = TextAlignmentOptions.MidlineRight;
-            BuildSeal(row);
+            _caption.rectTransform.anchorMax = new Vector2(1f, 0f);
+            _caption.rectTransform.pivot = new Vector2(0.5f, 0f);
+            _caption.rectTransform.sizeDelta = new Vector2(24f, 22f);
+            _caption.textWrappingMode = TextWrappingModes.NoWrap;
+            BuildSeal(sealColumn);
 
-            // --- the imprint left on the paper by the stamp (.seal-imprint) and the brief dimming of the sheet ---
+            // --- the imprint the stamp leaves on the paper, the ink soaking around it, and the brief dimming of the sheet ---
             _dim = UiFactory.Image("Dim", Paper.Sheet, new Color(0f, 0f, 0f, 0f));
             UiFactory.Stretch(_dim.rectTransform);
-            var imprint = UiFactory.Image("Imprint", Paper.Sheet, UiTheme.WithAlpha(UiTheme.Vermilion, 0f), PaperArt.Rounded, true);
-            imprint.fillCenter = false;
-            imprint.pixelsPerUnitMultiplier = 0.8f;   // a 5-unit border from the 4px sprite border
-            _imprint = imprint.rectTransform;
-            _imprint.anchorMin = _imprint.anchorMax = new Vector2(1f, 0f);
-            _imprint.pivot = new Vector2(0.5f, 0.5f);
-            _imprint.sizeDelta = new Vector2(96f, 96f);
-            _imprint.anchoredPosition = new Vector2(-28f - 48f - DeskConstants.SealSize - 20f, 12f + 48f);
+            // the imprint lands on the draft itself (the emptied input), at its lower right, clear of the RIA text below
+            _bleed = UiFactory.Image("InkBleed", field.transform, UiTheme.WithAlpha(UiTheme.Vermilion, 0f), PaperArt.InkBleed).rectTransform;
+            _imprint = UiFactory.Image("Imprint", field.transform, UiTheme.Vermilion, PaperArt.InkRing).rectTransform;
+            foreach (RectTransform rt in new[] { _bleed, _imprint })
+            {
+                rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(-62f, 58f);
+            }
+            _bleed.sizeDelta = new Vector2(132f, 132f);
+            _imprint.sizeDelta = new Vector2(100f, 100f);
+            _bleedImage = _bleed.GetComponent<UnityEngine.UI.Image>();
             _imprintGroup = _imprint.gameObject.AddComponent<CanvasGroup>();
             _imprintGroup.alpha = 0f;
             _imprintGroup.blocksRaycasts = false;
-            imprint.color = UiTheme.Vermilion;
             var mark = UiFactory.Text("Mark", _imprint, UiFonts.SerifBold, 54f, UiTheme.Vermilion, TextAlignmentOptions.Center);
             UiFactory.Stretch(mark.rectTransform);
             mark.text = "令";
@@ -134,21 +143,22 @@ namespace StatuteCity.Game.Ui
             Refresh();
         }
 
-        private void BuildSeal(RectTransform row)
+        private void BuildSeal(RectTransform column)
         {
             float s = DeskConstants.SealSize;
-            var holder = UiFactory.Rect("Seal", row);
-            holder.anchorMin = holder.anchorMax = new Vector2(1f, 0.5f);
-            holder.pivot = new Vector2(1f, 0.5f);
+            var holder = UiFactory.Rect("Seal", column);
+            holder.anchorMin = holder.anchorMax = new Vector2(0.5f, 1f);
+            holder.pivot = new Vector2(0.5f, 1f);
             holder.sizeDelta = new Vector2(s, s + 4f);
-            holder.anchoredPosition = new Vector2(-4f, 0f);
+            holder.anchoredPosition = new Vector2(0f, -2f);
 
             // shadows: 0 8px 14px black 35% and the rim 0 4px 0 #5E1F18
             var soft = UiFactory.Image("SoftShadow", holder, new Color(0f, 0f, 0f, 0.35f), PaperArt.Circle);
-            soft.rectTransform.anchorMin = soft.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            soft.rectTransform.pivot = new Vector2(0.5f, 1f);
-            soft.rectTransform.sizeDelta = new Vector2(s + 10f, s + 10f);
-            soft.rectTransform.anchoredPosition = new Vector2(0f, -8f + 5f);
+            _sealShadow = soft.rectTransform;
+            _sealShadow.anchorMin = _sealShadow.anchorMax = new Vector2(0.5f, 1f);
+            _sealShadow.pivot = new Vector2(0.5f, 1f);
+            _sealShadow.sizeDelta = new Vector2(s + 10f, s + 10f);
+            _sealShadow.anchoredPosition = new Vector2(3f, -8f + 5f);
             var rim = UiFactory.Image("Rim", holder, UiTheme.SealRim, PaperArt.Circle);
             rim.rectTransform.anchorMin = rim.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             rim.rectTransform.pivot = new Vector2(0.5f, 1f);
@@ -161,7 +171,7 @@ namespace StatuteCity.Game.Ui
             _sealFace.anchorMin = _sealFace.anchorMax = new Vector2(0.5f, 1f);
             _sealFace.pivot = new Vector2(0.5f, 0.5f);
             _sealFace.sizeDelta = new Vector2(s, s);
-            _sealFace.anchoredPosition = new Vector2(0f, -s / 2f);
+            _sealFace.anchoredPosition3D = new Vector3(0f, -s / 2f, -4f);   // the stamp stands a little above the paper
             var glyph = UiFactory.Text("Glyph", _sealFace, UiFonts.SerifBold, UiTheme.SealGlyphSize, UiTheme.Paper, TextAlignmentOptions.Center);
             UiFactory.Stretch(glyph.rectTransform);
             glyph.text = "令";
@@ -173,10 +183,11 @@ namespace StatuteCity.Game.Ui
             colors.pressedColor = new Color(0.92f, 0.92f, 0.92f, 1f);
             _seal.colors = colors;
             _seal.onClick.AddListener(OnSeal);
-            // the press sinks by 3 units (the rim shadow gets shallower): a small handler moves the face while it is held
+            // the press sinks the stamp by 3 units towards the paper (the rim shadow gets shallower) while it is held
             var press = face.gameObject.AddComponent<PressSink>();
             press.Target = _sealFace;
-            press.Rest = _sealFace.anchoredPosition;
+            _sealRest = _sealFace.anchoredPosition3D;
+            press.Rest = _sealRest;
             press.Sink = 3f;
         }
 
@@ -198,7 +209,7 @@ namespace StatuteCity.Game.Ui
             List<string> lines = Lines(_input.text);
             if (lines.Count == 0)
             {
-                _message.text = "条文が空です。1行に1条を書いてから押印してください。";
+                SetMessage("条文が空です。1行に1条を書いてから押印してください。");
                 return;
             }
             int limit = UiSettings.StatuteCharLimit;
@@ -206,49 +217,96 @@ namespace StatuteCity.Game.Ui
             {
                 if (SlmValidator.CodePointCount(lines[i]) > limit)
                 {
-                    _message.text = "第" + (i + 1) + "条が " + limit + " 字を超えています。短くしてください。";
+                    SetMessage("第" + (i + 1) + "条が " + limit + " 字を超えています。短くしてください。");
                     return;
                 }
             }
             string error = _submit(lines);
             if (error != null)
             {
-                _message.text = "公布できませんでした: " + error;
+                SetMessage("公布できませんでした: " + error);
                 return;
             }
-            _message.text = "";
+            SetMessage("");
             _input.text = "";
             PlayStamp();
         }
 
+        private void SetMessage(string text)
+        {
+            _message.text = text;
+            _message.gameObject.SetActive(!string.IsNullOrEmpty(text));
+        }
+
         /// <summary>
-        /// The "don" of the seal (UI spec §5.4): the seal scales 1 -> 1.25 -> 1 over the stamp time, the imprint lands with an
-        /// overshoot, and the sheet dims for a moment. 200 ms with reduced motion. Skippable from turn 5 (decision D4).
-        /// Kept during a loophole event (decision D2).
+        /// The "don" of the seal (UI spec §5.4, §11 D6 the physical stamp): the stamp rises off the paper (scale 1 -> 1.25 and
+        /// towards the camera), comes down, squashes for a moment and settles; where it lands the imprint appears and the
+        /// vermilion ink soaks into the paper around it, while the sheet dims for a moment. 1000 ms, 200 ms with reduced
+        /// motion. Skippable from turn 5 (decision D4). Kept during a loophole event (decision D2). The imprint stays on the
+        /// paper until the next statute is written.
         /// </summary>
         private void PlayStamp()
         {
             if (_stampTween != null) _stampTween.Complete();
+            if (_imprintFade != null) _imprintFade.Kill();
             bool skippable = _turn() >= UiSettings.RepeatSkipFromTurn;
-            _stampTween = Tweens.Run(UiSettings.StampSeconds, Ease.Linear, p =>
-            {
-                float up = p < 0.35f ? p / 0.35f : 1f - (p - 0.35f) / 0.65f;
-                float scale = 1f + 0.25f * Mathf.Sin(Mathf.Clamp01(up) * Mathf.PI * 0.5f);
-                _sealFace.localScale = new Vector3(scale, scale, 1f);
-                float land = Ease.OutBack(Mathf.Clamp01((p - 0.3f) / 0.7f));
-                float imprintScale = Mathf.LerpUnclamped(1.9f, 1f, land);
-                _imprint.localScale = new Vector3(imprintScale, imprintScale, 1f);
-                _imprint.localRotation = Quaternion.Euler(0f, 0f, Mathf.LerpUnclamped(-18f, -8f, land));
-                _imprintGroup.alpha = 0.85f * Mathf.Clamp01((p - 0.3f) / 0.25f);
-                float dim = p < 0.4f ? 0f : Mathf.Sin(Mathf.Clamp01((p - 0.4f) / 0.6f) * Mathf.PI) * 0.12f;
-                _dim.color = new Color(0f, 0f, 0f, dim);
-            }, () =>
+            const float landAt = 0.35f;
+            DeskSounds.Stamp(UiSettings.StampSeconds * landAt);
+            Vector3 rest = _sealRest;
+            _stampTween = Tweens.Run(UiSettings.StampSeconds, Ease.Linear, p => ApplyStamp(p, rest), () =>
             {
                 _sealFace.localScale = Vector3.one;
+                _sealFace.anchoredPosition3D = rest;
+                _sealShadow.localScale = Vector3.one;
                 _dim.color = new Color(0f, 0f, 0f, 0f);
-                // the imprint fades away with the next paper-fade so the next statute starts on a clean sheet
-                Tweens.Run(UiSettings.FadeSeconds * 2f, Ease.OutCubic, q => _imprintGroup.alpha = 0.85f * (1f - q), null, skippable);
             }, skippable);
+        }
+
+        /// <summary>The stamp's picture at progress <paramref name="p"/> (0..1).</summary>
+        private void ApplyStamp(float p, Vector3 rest)
+        {
+            const float landAt = 0.35f;
+            // the stamp: up until it lands, a short squash, then back to rest
+            float up = p < landAt ? Mathf.Sin(p / landAt * Mathf.PI) : 0f;
+            float squash = p >= landAt && p < landAt + 0.12f ? Mathf.Sin((p - landAt) / 0.12f * Mathf.PI) : 0f;
+            float scale = 1f + 0.25f * up - 0.04f * squash;
+            _sealFace.localScale = new Vector3(scale, scale, 1f);
+            _sealFace.anchoredPosition3D = new Vector3(rest.x, rest.y, rest.z - 18f * up + 3f * squash);
+            float shadow = 1f + 0.35f * up;
+            _sealShadow.localScale = new Vector3(shadow, shadow, 1f);
+
+            // the imprint appears as the stamp lands and settles; the ink spreads into the paper a little longer
+            float land = Mathf.Clamp01((p - landAt) / 0.1f);
+            _imprintGroup.alpha = 0.9f * land;
+            float settle = Mathf.Lerp(1.08f, 1f, Ease.OutCubic(Mathf.Clamp01((p - landAt) / 0.25f)));
+            _imprint.localScale = new Vector3(settle, settle, 1f);
+            _imprint.localRotation = Quaternion.Euler(0f, 0f, -8f);
+            float soak = Ease.OutCubic(Mathf.Clamp01((p - landAt) / (1f - landAt)));
+            float bleed = Mathf.Lerp(0.8f, 1.12f, soak);
+            _bleed.localScale = new Vector3(bleed, bleed, 1f);
+            _bleedImage.color = UiTheme.WithAlpha(UiTheme.Vermilion, 0.26f * land * (1f - 0.35f * soak));
+
+            float dim = p < landAt ? 0f : Mathf.Sin(Mathf.Clamp01((p - landAt) / (1f - landAt)) * Mathf.PI) * 0.12f;
+            _dim.color = new Color(0f, 0f, 0f, dim);
+        }
+
+        /// <summary>Shows the stamp frozen at progress <paramref name="p"/> (screenshot aid; submits nothing).</summary>
+        public void PreviewStamp(float p)
+        {
+            ApplyStamp(p, _sealRest);
+        }
+
+        /// <summary>The next statute starts on a clean sheet: the last imprint fades when the player writes again.</summary>
+        private void FadeImprint()
+        {
+            if (_imprintGroup.alpha <= 0f || (_imprintFade != null && !_imprintFade.Done)) return;
+            float from = _imprintGroup.alpha;
+            Color bleedFrom = _bleedImage.color;
+            _imprintFade = Tweens.Run(UiSettings.FadeSeconds, Ease.OutCubic, q =>
+            {
+                _imprintGroup.alpha = from * (1f - q);
+                _bleedImage.color = UiTheme.WithAlpha(bleedFrom, bleedFrom.a * (1f - q));
+            });
         }
 
         private void Refresh()
@@ -261,8 +319,9 @@ namespace StatuteCity.Game.Ui
             _previewedCaret = caret;
 
             _seal.interactable = !_runEnded;
-            _caption.text = _runEnded ? "任期満了。押印できません" : "押印して公布";
+            _caption.text = _runEnded ? "任期満了" : "押印して公布";   // short: the column is only as wide as the seal
 
+            if (text.Length > 0) FadeImprint();
             List<string> lines = Lines(text);
             int limit = UiSettings.StatuteCharLimit;
             int currentLen = SlmValidator.CodePointCount(CurrentLine(text, caret).Trim());
@@ -272,7 +331,7 @@ namespace StatuteCity.Game.Ui
             if (remaining < 0) sb.Append("<color=").Append(UiTheme.Tag(UiTheme.Warning)).Append(">");
             sb.Append(remaining.ToString(CultureInfo.InvariantCulture)).Append(" 字");
             if (remaining < 0) sb.Append(" (超過)</color>");
-            sb.Append("　·　今期の条文 ").Append(lines.Count).Append(" 条");
+            sb.Append("　·　今期 ").Append(lines.Count).Append(" 条");
             _counter.text = sb.ToString();
 
             _ria.text = Ria(lines);
@@ -282,7 +341,8 @@ namespace StatuteCity.Game.Ui
         {
             if (lines.Count == 0) return "<color=" + UiTheme.Tag(UiTheme.InkSoft) + ">条文を書くと、ここに分野と向きの見込みが出る</color>";
             var sb = new StringBuilder();
-            for (int i = 0; i < lines.Count; i++)
+            const int shown = 4;   // the footer stays short: the first four statutes, then a count
+            for (int i = 0; i < lines.Count && i < shown; i++)
             {
                 if (i > 0) sb.Append('\n');
                 sb.Append("第").Append(i + 1).Append("条　");
@@ -306,6 +366,7 @@ namespace StatuteCity.Game.Ui
                 sb.Append("<color=").Append(UiTheme.Tag(UiTheme.InkFaint)).Append('>').Append(new string('■', 5 - filled)).Append("</color>");
                 sb.Append(" 信頼度 ").Append((confidence / 10).ToString(CultureInfo.InvariantCulture)).Append('%');
             }
+            if (lines.Count > shown) sb.Append("\n<color=").Append(UiTheme.Tag(UiTheme.InkSoft)).Append(">ほか ").Append(lines.Count - shown).Append(" 条</color>");
             return sb.ToString();
         }
 
@@ -340,28 +401,35 @@ namespace StatuteCity.Game.Ui
         }
     }
 
-    /// <summary>Moves a target down while the pointer holds it (the seal's :active state, translateY(3px)).</summary>
+    /// <summary>Sinks a target while the pointer holds it (the seal's :active state, translateY(3px)): down on the paper and towards the desk.</summary>
     public sealed class PressSink : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
     {
         public RectTransform Target;
-        public Vector2 Rest;
+        public Vector3 Rest;
         public float Sink = 3f;
 
         public void OnPointerDown(PointerEventData e)
         {
             var b = GetComponent<UnityEngine.UI.Selectable>();
             if (b != null && !b.interactable) return;
-            Target.anchoredPosition = Rest + new Vector2(0f, -Sink);
+            Target.anchoredPosition3D = Rest + new Vector3(0f, -Sink, Sink);
+            Target.localScale = new Vector3(0.97f, 0.97f, 1f);
         }
 
         public void OnPointerUp(PointerEventData e)
         {
-            Target.anchoredPosition = Rest;
+            Release();
         }
 
         public void OnPointerExit(PointerEventData e)
         {
-            Target.anchoredPosition = Rest;
+            Release();
+        }
+
+        private void Release()
+        {
+            Target.anchoredPosition3D = Rest;
+            Target.localScale = Vector3.one;
         }
     }
 }

@@ -1,5 +1,8 @@
 {
-  "comment": "UI-only tuning values (never read by the deterministic core). repeatSkipFromTurn: from this turn on, repeated animations (stamp, paper fade) can be skipped with a tap (decision D4). statuteCharLimit: soft limit per statute line shown as the remaining count in the documents panel (UI spec 5.3; the core has no limit).",
+  "comment": "UI-only tuning values (never read by the deterministic core). repeatSkipFromTurn: from this turn on, repeated animations (stamp, paper fade) can be skipped with a tap (decision D4). statuteCharLimit: soft limit per statute line shown as the remaining count in the documents panel (UI spec 5.3; the core has no limit). deskPitch / deskFov: the desk camera's angle from straight down and its vertical field of view, in degrees (UI spec 11 D6). parallax: how far the desk drifts with the pointer, in canvas units (0 = none).",
   "repeatSkipFromTurn": 5,
-  "statuteCharLimit": 200
+  "statuteCharLimit": 200,
+  "deskPitch": 16,
+  "deskFov": 22,
+  "parallax": 4
 }

@@ -21,11 +21,15 @@ namespace StatuteCity.Game.Ui
         private const string ReduceMotionKey = "ui.reduce_motion";
         private const string TextScaleKey = "ui.text_scale";
         private const string LayoutKey = "ui.layout";
+        private const string DofKey = "ui.depth_of_field";
+        private const string MuteKey = "ui.mute";
 
         private static bool _loaded;
         private static bool _reduceMotion;
         private static int _textScaleIndex;
         private static DeskLayoutMode _layout;
+        private static bool _dof;
+        private static bool _mute;
         private static Tuning _tuning;
 
         /// <summary>Raised after any setting changes.</summary>
@@ -64,6 +68,44 @@ namespace StatuteCity.Game.Ui
         {
             get { Load(); return _layout; }
             set { Load(); if (_layout == value) return; _layout = value; PlayerPrefs.SetInt(LayoutKey, (int)value); Save(); }
+        }
+
+        /// <summary>"奥行きのぼかし" (depth of field). On by default on PC (UI spec §11 D9; a mobile default comes later).</summary>
+        public static bool DepthOfField
+        {
+            get { Load(); return _dof; }
+            set { Load(); if (_dof == value) return; _dof = value; PlayerPrefs.SetInt(DofKey, value ? 1 : 0); Save(); }
+        }
+
+        /// <summary>Depth of field as drawn: off with reduced motion and in low quality.</summary>
+        public static bool DepthOfFieldActive
+        {
+            get { return DepthOfField && !ReduceMotion && !LowQuality; }
+        }
+
+        /// <summary>Sound effects muted.</summary>
+        public static bool Mute
+        {
+            get { Load(); return _mute; }
+            set { Load(); if (_mute == value) return; _mute = value; PlayerPrefs.SetInt(MuteKey, value ? 1 : 0); Save(); }
+        }
+
+        /// <summary>The camera's angle from straight down, in degrees (ui-tuning.json deskPitch).</summary>
+        public static float DeskPitch
+        {
+            get { return Mathf.Clamp(LoadTuning().deskPitch, 0f, 60f); }
+        }
+
+        /// <summary>The camera's vertical field of view, in degrees (ui-tuning.json deskFov).</summary>
+        public static float DeskFov
+        {
+            get { return Mathf.Clamp(LoadTuning().deskFov, 10f, 70f); }
+        }
+
+        /// <summary>How far the desk drifts with the pointer, in canvas units (ui-tuning.json parallax).</summary>
+        public static float Parallax
+        {
+            get { return Mathf.Clamp(LoadTuning().parallax, 0f, 12f); }
         }
 
         public static float FadeSeconds
@@ -114,14 +156,19 @@ namespace StatuteCity.Game.Ui
             _textScaleIndex = Mathf.Clamp(PlayerPrefs.GetInt(TextScaleKey, 0), 0, DeskConstants.TextScales.Length - 1);
             int layout = PlayerPrefs.GetInt(LayoutKey, 0);
             _layout = layout >= 0 && layout <= 3 ? (DeskLayoutMode)layout : DeskLayoutMode.Auto;
-            // Command-line overrides for screenshot checks (not saved): -uiTextScale 0|1|2, -uiLayout 0..3, -uiReduceMotion
+            _dof = PlayerPrefs.GetInt(DofKey, 1) != 0;
+            _mute = PlayerPrefs.GetInt(MuteKey, 0) != 0;
+            // Command-line overrides for screenshot checks (not saved): -uiTextScale 0|1|2, -uiLayout 0..3, -uiReduceMotion,
+            // -uiDof 0|1, -uiMute
             string[] args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "-uiReduceMotion") _reduceMotion = true;
+                if (args[i] == "-uiMute") _mute = true;
                 if (i + 1 >= args.Length || !int.TryParse(args[i + 1], out int v)) continue;
                 if (args[i] == "-uiTextScale") _textScaleIndex = Mathf.Clamp(v, 0, DeskConstants.TextScales.Length - 1);
                 if (args[i] == "-uiLayout" && v >= 0 && v <= 3) _layout = (DeskLayoutMode)v;
+                if (args[i] == "-uiDof") _dof = v != 0;
             }
         }
 
@@ -142,6 +189,14 @@ namespace StatuteCity.Game.Ui
                     _tuning = new Tuning();
                 }
             }
+            // command-line overrides for comparing camera angles in screenshots (not saved): -deskPitch DEG, -deskFov DEG
+            string[] args = Environment.GetCommandLineArgs();
+            for (int i = 0; i + 1 < args.Length; i++)
+            {
+                if (!float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v)) continue;
+                if (args[i] == "-deskPitch") _tuning.deskPitch = v;
+                if (args[i] == "-deskFov") _tuning.deskFov = v;
+            }
             if (_tuning.repeatSkipFromTurn < 1) _tuning.repeatSkipFromTurn = 1;
             if (_tuning.statuteCharLimit < 1) _tuning.statuteCharLimit = 200;
             return _tuning;
@@ -153,6 +208,9 @@ namespace StatuteCity.Game.Ui
             // Field names match the JSON keys (JsonUtility).
             public int repeatSkipFromTurn = 5;
             public int statuteCharLimit = 200;
+            public float deskPitch = 16f;
+            public float deskFov = 22f;
+            public float parallax = 4f;
         }
     }
 }

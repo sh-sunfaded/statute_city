@@ -42,6 +42,7 @@ namespace StatuteCity.Game.Ui
         public CanvasGroup Group;      // for paper-fade
         public UnityEngine.UI.Image[] Shadows;
         public UnityEngine.UI.RawImage Ruled;
+        public float Lift;             // canvas units above the desk (the paper's thickness and the gap to its shadow)
     }
 
     /// <summary>Small helpers that build uGUI objects in code (the project builds its scene at startup, no prefabs).</summary>
@@ -162,11 +163,30 @@ namespace StatuteCity.Game.Ui
         /// </summary>
         public static RectTransform ScrollContent(PaperPanel p)
         {
-            var scroll = p.Content.gameObject.AddComponent<UnityEngine.UI.ScrollRect>();
+            return ScrollIn(p.Content);
+        }
+
+        /// <summary>
+        /// A scroll view over the upper part of a paper and a footer pinned to its bottom (the footer is as tall as its
+        /// contents, the scroll view takes the rest, at least 48 units). Used where something must stay in view on a short
+        /// paper: the RIA preview next to the seal, the ledger's folded detail bars (device check findings 2, 3 and 5).
+        /// </summary>
+        public static RectTransform ScrollWithFooter(PaperPanel p, float spacing, out RectTransform footer)
+        {
+            VStack(p.Content, spacing);
+            var upper = Rect("Upper", p.Content);
+            Layout(upper, 0f, 1f, 48f);
+            footer = Rect("Footer", p.Content);
+            return ScrollIn(upper);
+        }
+
+        private static RectTransform ScrollIn(RectTransform host)
+        {
+            var scroll = host.gameObject.AddComponent<UnityEngine.UI.ScrollRect>();
             scroll.horizontal = false;
             scroll.movementType = UnityEngine.UI.ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 20f;
-            var viewport = Stretch(Rect("Viewport", p.Content));
+            var viewport = Stretch(Rect("Viewport", host));
             viewport.gameObject.AddComponent<UnityEngine.UI.RectMask2D>();
             var hit = viewport.gameObject.AddComponent<UnityEngine.UI.Image>();
             hit.color = new Color(0f, 0f, 0f, 0f);   // catches drags for the scroll
@@ -204,6 +224,47 @@ namespace StatuteCity.Game.Ui
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.text = label;
             return b;
+        }
+
+        /// <summary>
+        /// Lays a paper on the 3D desk (UI spec §11 D6): the sheet floats <paramref name="lift"/> units above the desk, its
+        /// shadows stay on the desk (offset away from the lamp at the top left), and its front and side edges hang down to the
+        /// desk so the paper shows a little thickness. Edges are drawn before the sheet, so the sheet hides them where they overlap.
+        /// </summary>
+        public static void Raise(PaperPanel p, float lift)
+        {
+            p.Lift = lift;
+            Vector3 a = p.Sheet.anchoredPosition3D;
+            p.Sheet.anchoredPosition3D = new Vector3(a.x, a.y, -lift);
+            foreach (var sh in p.Shadows)
+            {
+                RectTransform rt = sh.rectTransform;
+                rt.anchoredPosition3D = new Vector3(rt.anchoredPosition3D.x + lift * 0.8f, rt.anchoredPosition3D.y, lift);
+            }
+            int index = p.Shadows.Length;
+            Edge(p.Sheet, "EdgeFront", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, lift), Quaternion.Euler(-90f, 0f, 0f), 0.70f, index++);
+            Edge(p.Sheet, "EdgeLeft", new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 0.5f), new Vector2(lift, 0f), Quaternion.Euler(0f, 90f, 0f), 0.84f, index++);
+            Edge(p.Sheet, "EdgeRight", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 0.5f), new Vector2(lift, 0f), Quaternion.Euler(0f, -90f, 0f), 0.62f, index);
+        }
+
+        private static void Edge(RectTransform sheet, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 size, Quaternion rotation, float shade, int sibling)
+        {
+            var img = Image(name, sheet, new Color(UiTheme.Paper.r * shade, UiTheme.Paper.g * shade, UiTheme.Paper.b * shade, 1f));
+            RectTransform rt = img.rectTransform;
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.pivot = pivot;
+            rt.sizeDelta = size;
+            rt.anchoredPosition3D = Vector3.zero;
+            rt.localRotation = rotation;
+            rt.SetSiblingIndex(sibling);
+        }
+
+        /// <summary>Keeps a text at least as tall as its lines in a layout group (a squeezed headline would overlap the body).</summary>
+        public static void KeepHeight(TMP_Text text)
+        {
+            var k = text.gameObject.AddComponent<MinIsPreferred>();
+            k.Text = text;
         }
 
         public static UnityEngine.UI.LayoutElement Layout(Component c, float preferredHeight = -1f, float flexibleHeight = -1f, float minHeight = -1f)
@@ -319,5 +380,24 @@ namespace StatuteCity.Game.Ui
             _le.preferredHeight = h;
             UnityEngine.UI.LayoutRebuilder.MarkLayoutForRebuild((RectTransform)transform);
         }
+    }
+}
+
+namespace StatuteCity.Game.Ui
+{
+    /// <summary>Offers a text's preferred height as its minimum height to the layout system (above the text's own values).</summary>
+    public sealed class MinIsPreferred : UnityEngine.EventSystems.UIBehaviour, UnityEngine.UI.ILayoutElement
+    {
+        public TMP_Text Text;
+
+        public void CalculateLayoutInputHorizontal() { }
+        public void CalculateLayoutInputVertical() { }
+        public float minWidth { get { return -1f; } }
+        public float preferredWidth { get { return -1f; } }
+        public float flexibleWidth { get { return -1f; } }
+        public float minHeight { get { return Text != null && Text.isActiveAndEnabled ? Text.preferredHeight : -1f; } }
+        public float preferredHeight { get { return -1f; } }
+        public float flexibleHeight { get { return -1f; } }
+        public int layoutPriority { get { return 2; } }
     }
 }

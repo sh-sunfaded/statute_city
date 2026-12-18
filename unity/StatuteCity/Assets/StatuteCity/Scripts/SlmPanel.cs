@@ -206,10 +206,10 @@ namespace StatuteCity.Game
             GUILayout.EndArea();
         }
 
-        /// <summary>Display settings of the desk (UI spec §4/§6): reduce motion, text size, layout. Saved in PlayerPrefs.</summary>
+        /// <summary>Display settings of the desk (UI spec §4/§6/§11): reduce motion, text size, layout, depth of field, sound. Saved in PlayerPrefs.</summary>
         private void DrawDisplaySettings(float buttonH)
         {
-            // two compact rows so that the whole dialog fits a landscape phone (about 375 logical units high)
+            // three compact rows so that the whole dialog fits a landscape phone (about 375 logical units high)
             float rowH = Mathf.Min(buttonH, 44f);
             GUILayout.Space(6f);
             GUILayout.BeginHorizontal();
@@ -233,6 +233,19 @@ namespace StatuteCity.Game
             {
                 bool on = (int)Ui.UiSettings.Layout == i;
                 if (GUILayout.Button((on ? "● " : "") + layouts[i], on ? _selected : _button, GUILayout.Height(rowH))) Ui.UiSettings.Layout = (Ui.DeskLayoutMode)i;
+            }
+            GUILayout.EndHorizontal();
+            // the 3D desk (UI spec §11 D6): depth of field (also off while "reduce motion" is on) and the sound effects
+            GUILayout.BeginHorizontal();
+            bool dof = Ui.UiSettings.DepthOfField;
+            if (GUILayout.Button(T("奥行きのぼかし: ", "Depth of field: ") + (dof ? T("入", "on") : T("切", "off")), dof ? _selected : _button, GUILayout.Height(rowH)))
+            {
+                Ui.UiSettings.DepthOfField = !dof;
+            }
+            bool sound = !Ui.UiSettings.Mute;
+            if (GUILayout.Button(T("効果音: ", "Sound: ") + (sound ? T("入", "on") : T("切", "off")), sound ? _selected : _button, GUILayout.Height(rowH)))
+            {
+                Ui.UiSettings.Mute = sound;
             }
             GUILayout.EndHorizontal();
         }
