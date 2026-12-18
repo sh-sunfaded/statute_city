@@ -210,7 +210,7 @@ namespace StatuteCity.Game.Ui
             public int statuteCharLimit = 200;
             public float deskPitch = 16f;
             public float deskFov = 22f;
-            public float parallax = 4f;
+            public float parallax = 3f;
         }
     }
 }

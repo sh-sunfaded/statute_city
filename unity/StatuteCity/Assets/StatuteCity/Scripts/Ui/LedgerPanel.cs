@@ -112,13 +112,15 @@ namespace StatuteCity.Game.Ui
             var row = UiFactory.Rect("Axis" + axis, parent);
             UiFactory.Layout(row, RowHeight, 0f, RowHeight);
             var label = UiFactory.Text("Label", row, UiFonts.SansRegular, UiTheme.LedgerLabelSize, UiTheme.InkSoft, TextAlignmentOptions.MidlineLeft);
-            Columns(label.rectTransform, 0f, 96f);
+            Columns(label.rectTransform, 0f, 90f);   // a small gap before the value column
             label.textWrappingMode = TextWrappingModes.NoWrap;
-            label.overflowMode = TextOverflowModes.Ellipsis;
+            label.overflowMode = TextOverflowModes.Ellipsis;   // only if even the shrunk text does not fit
+            UiFactory.ShrinkToFit(label, 0.75f);
             label.text = SlmPrompts.AxisName(axis);
             var value = UiFactory.Text("Value", row, UiFonts.SerifBold, UiTheme.LedgerValueSize, UiTheme.Ink, TextAlignmentOptions.MidlineRight);
             Columns(value.rectTransform, 96f, 56f);
             value.textWrappingMode = TextWrappingModes.NoWrap;
+            UiFactory.ShrinkToFit(value, 0.8f);   // at 1.3 "+0.00" would run left into the label
             var delta = UiFactory.Text("Delta", row, UiFonts.SansRegular, UiTheme.LedgerDeltaSize, UiTheme.InkSoft, TextAlignmentOptions.MidlineLeft);
             Columns(delta.rectTransform, 158f, 44f);
             delta.textWrappingMode = TextWrappingModes.NoWrap;
@@ -172,10 +174,13 @@ namespace StatuteCity.Game.Ui
             line.offsetMax = Vector2.zero;
             var label = UiFactory.Text("Label", line, UiFonts.SansRegular, UiTheme.LedgerLabelSize, UiTheme.InkSoft, TextAlignmentOptions.MidlineLeft);
             Columns(label.rectTransform, 0f, 96f);
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            UiFactory.ShrinkToFit(label, 0.75f);
             label.text = "脱法の閾値";
             _lawValue = UiFactory.Text("Value", line, UiFonts.SerifBold, UiTheme.LedgerValueSize, UiTheme.Ink, TextAlignmentOptions.MidlineRight);
             Columns(_lawValue.rectTransform, 96f, 56f);
             _lawValue.textWrappingMode = TextWrappingModes.NoWrap;
+            UiFactory.ShrinkToFit(_lawValue, 0.8f);
             var pips = UiFactory.Rect("Pips", row);
             pips.anchorMin = new Vector2(0f, 0f);
             pips.anchorMax = new Vector2(1f, 0f);

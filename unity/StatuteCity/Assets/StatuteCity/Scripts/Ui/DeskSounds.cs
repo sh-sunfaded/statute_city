@@ -11,6 +11,7 @@ namespace StatuteCity.Game.Ui
     {
         private static AudioSource _source;
         private static AudioClip _stamp, _paper, _tab;
+        private static float _stampLandsAt = -1f;   // Time.unscaledTime when the last stamp lands
 
         /// <summary>Called once by the desk with the object that carries the AudioSource (next to the AudioListener).</summary>
         public static void Attach(GameObject host)
@@ -26,12 +27,18 @@ namespace StatuteCity.Game.Ui
         /// <summary>The stamp lands <paramref name="delay"/> seconds after the press.</summary>
         public static void Stamp(float delay)
         {
+            _stampLandsAt = Time.unscaledTime + Mathf.Max(0f, delay);
             Play(_stamp, 0.9f, delay);
         }
 
+        /// <summary>
+        /// A new newspaper issue. The issue arrives right after the seal is pressed, before the stamp lands, so while a stamp
+        /// is coming down the paper waits until just after it: "don", then the page turns (PC play check F7).
+        /// </summary>
         public static void Paper()
         {
-            Play(_paper, 0.6f, 0f);
+            float wait = _stampLandsAt + 0.2f - Time.unscaledTime;
+            Play(_paper, 0.6f, wait > 0f ? wait : 0f);
         }
 
         public static void Tab()

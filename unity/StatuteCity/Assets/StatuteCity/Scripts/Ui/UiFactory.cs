@@ -14,11 +14,26 @@ namespace StatuteCity.Game.Ui
         public float BaseSize;
         public TMP_Text Text;
 
+        /// <summary>Above 0: the text may shrink down to this share of its size to fit its box (UiFactory.ShrinkToFit).</summary>
+        public float MinRatio;
+
         public static void ApplyAll(float scale)
         {
             foreach (ScaledText s in All)
             {
-                if (s != null && s.Text != null) s.Text.fontSize = s.BaseSize * scale;
+                if (s != null && s.Text != null) s.Apply(scale);
+            }
+        }
+
+        public void Apply(float scale)
+        {
+            float size = BaseSize * scale;
+            Text.fontSize = size;
+            Text.enableAutoSizing = MinRatio > 0f;
+            if (MinRatio > 0f)
+            {
+                Text.fontSizeMax = size;
+                Text.fontSizeMin = size * MinRatio;
             }
         }
 
@@ -119,6 +134,18 @@ namespace StatuteCity.Game.Ui
             s.BaseSize = size;
             s.Text = t;
             return t;
+        }
+
+        /// <summary>
+        /// Lets a one-line label in a fixed-width column shrink (down to <paramref name="minRatio"/> of its size) instead of
+        /// ending in "…" at a large text scale (PC play check F9: 「福祉/教育/…」 at 1.3).
+        /// </summary>
+        public static void ShrinkToFit(TMP_Text text, float minRatio)
+        {
+            var s = text.GetComponent<ScaledText>();
+            if (s == null) return;
+            s.MinRatio = minRatio;
+            s.Apply(UiSettings.TextScale);
         }
 
         /// <summary>A paper sheet with its shadows (styles.css .paper: 0 2px 3px black 25% and 0 10px 24px black 30%).</summary>
