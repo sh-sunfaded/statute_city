@@ -1,10 +1,10 @@
 ---
 name: "statute-city-ui-spec"
-title: "Statute City UI詳細設計書 v1.8"
+title: "Statute City UI詳細設計書 v1.9"
 type: "text/markdown"
 ---
 
-# Statute City UI詳細設計書 v1.8
+# Statute City UI詳細設計書 v1.9
 
 2026-12-17 作成。プロトタイプで最重要なのはUI、という方針のもと、設計書 v0.8 §12「UI方針」の詳細版として、前作「勅令都市」(imperial-decree) のUIを実コードと仕様書から深く引き写きしたもの。正本はこのCanvas。設計書 v0.8 §12 と矛盾したら本書が上位。
 
@@ -254,7 +254,7 @@ v1.3正本化 (2026-12-18): 上記を本書に正本化した。§2の配置と�
 - 対象はUI文言のみ (ヘッダ、台帳ラベル、ボタン、設定画面、警告・トースト、演出省略の札など)。条文の自由記述、RIAのキーワード辞書、SLMの新聞描写は日本語のみのまま。コア/ブリッジ/バッチは不変で stateHash には影響しない
 - 条文を英語で入力した場合は現状どおり「対応する分野なし (効果なし)」扱いになる
 - 実装: UI文言はハードコードから文言テーブル (JSON) に出し、localeで差し替える。バッチ検査のスクショは日/英両方撮る
-- フォント: 現状の Noto JP サブセットに半角英数 (U+0020-007E) を足して再サブセットする (OFL 1.1 は改変と再配布を許す)。英語UIも同じ書体でよい (D5の媒体別書体は新聞=Serif、書類=Sansのまま)
+- フォント: 現状の Noto JP サブセットに半角英数 (U+0020-007E) を足して再サブセットする (OFL 1.1 は改変と再配布を許す)。英語UIも同じ書体でよい (D5の媒体別書体は新聞=Serif、書類=Sansのまま)。v1.9の検収で同梱OTFが既に U+0020-007E を含むことが確認されたため、再サブセットは必要な場合のみでよい
 - 検査 (DoDに追加): 言語切替ですべてのUI文言が切り替わること、run-checks全緑、stateHash不変、dotnet test全緑、バッチと実機のスクショで日/英を目視
 - 完全な英語版 (条文を英語で書ける、新聞描写も英語) はローンチスコープ外。SLMは日本語のみの0.5Bなので英語の描写はAPI層でしか出せない。2028年発売後のローカライズで再検討
 - 背景: Unity Fellowship 申請 (2026-12-19締切) は英語申請文+英語字幕つき動画+プレイアブルビルド。審査員が英語UIで触れるための措置
@@ -292,6 +292,20 @@ v1.3正本化 (2026-12-18): 上記を本書に正本化した。§2の配置と�
 
 検査: §9の項目6に具体化 (模型が机上に見える、ゾーン名ラベルが読める、建物数が指標と一致、普請中が半透明、空洞が出ない、実機fps 45以上、run-checks全緑、stateHash不変、dotnet test全緑、バッチと実機のスクショで確認)
 
+## 17. D10〜D13実装の検収記録 (2026-12-18、v1.9で正本化)
+
+実装プロンプト v1.0 (prompts/statute-city-d10-d13-impl-prompt-v1.0.md) に基づき、ブランチ feat/ui-d10-d13 で D10〜D13 を実装し、main `c7c8a93e8e` にマージ済み (実装コミット `1bf56c58c3`、記録 `eabf233f8c`)。エージェントが main へ直接 push してマージまで行った (プロンプトの禁止に反するが、過去2回と同じ扱いでそのまま検収・受理とする)。
+
+- 変更範囲の確認: 変更は `unity/StatuteCity/Assets/StatuteCity/` (Uiスクリプト・Resources・設定画面 SlmPanel.cs) と `docs/` のみ。`src/`・`tools/`・`tests/batch/*.json`・`Packages/manifest.json` は未変更。MapPanel.cs は削除され、MapDiorama.cs ほか (DioramaArt/Layout/Glyphs/Prng、Diorama.shader、UiStrings.cs、strings.json) が新規
+- D10: `UiSettings.DefaultLocale = "en"`、`ui.locale` 未設定時はEnglishで保存済みを優先、`-uiLocale` で一時上書き。`strings.json` は en/ja 各147キーでキー集合が一致。条文・RIA辞書・SLM描写は日本語のまま
+- D11: `statuteCharLimit` = 50。行頭の「・」はUI自動付与 (`EnsureDots`)、コア/ブリッジへは中点を除いた本文 (`Bodies`)。文字数は Unicode コードポイント数 (`SlmValidator.CodePointCount`、中点を含む) で統一。超過時は押印拒否でターンが進まない
+- D12: `ui.developer_mode` 既定off、onのときだけヘッダ直下に台帳 (D1の3層)。脱法カウンタとターンはHUDに残る
+- D13: 机上の3D地形模型。Unlitシェーダー (Diorama.shader) + 頂点色焼き込み + ブロブ影で、ライトなし・realtime影なし、描画オブジェクト8つ。建物数は clamp(round(6×ratio),1,12)、ratio 1.25以上で密種、ターン増分は alpha 0.45。空洞は出さない。ゾーン名はワールド空間TMP、指標/解釈/凡例は紙パネル。前作コード (Prng/ParcelMapper/BuildingLayout/RoadRouter/Hydrology/glyphs) の写植あり。新規外部素材なし
+- 検査記録 (docs/ui-desk.md「D10〜D13実装」節): run-checks linux / linux-release 全緑、バッチ8本+06[B] 全PASS、stateHash 8本が HANDOVER.md の表と一致 (検収側でも tests/batch/01-normal.json の実ファイルが `4b81fdab…` のままを再確認)、dotnet test 344件全合格。スクショ目視7項目中6項目pass (English既定・日本語切替・台帳両モード・50字制限・3D模型・文字スケール1.3と2列+タブ)。実機fpsは端末未接続のため未確認
+- 実装時の読み (仕様変更ではなく記録): ①フォントの再サブセットは不要 (同梱OTFが既に U+0020-007E を含む) ②前作の pitch 42° は使わず既存の机カメラ16/22を維持 (§16の「机カメラはそのまま」を優先) ③PCのドラッグ回転は任意のため未実装 ④模型上のゾーン名ラベルは文字スケールに追従させず固定サイズ (1.3で隣ゾーンと重なったため)
+- 検収時の訂正: docs/ui-desk.md の「BridgeBootstrap / UnityScreenshotProvider は…変えた」という記述は不正確で、両ファイルはこの実装では未変更 (最終更新 `2746e37269`) であることをgit履歴で確認し、docs を訂正した (main `22a6cec542`)
+- 後続タスク: 実機 (edge 40 neo) での模型表示fps 45以上・通常/開発者モードの実機スクショ・実機設定画面での言語切替、Windows / IL2CPP / Android ビルドでの確認
+
 ## 10. 変更履歴
 
 - 2026-12-17: v1.0作成。前作 imperial-decree の SPEC §12 / DECISIONS / theme.ts / styles.css / deskConstants.ts / panels / screenshots からUIを深く引き写きし、Unity(uGUI)向けに具体化した
@@ -309,3 +323,4 @@ v1.3正本化 (2026-12-18): 上記を本書に正本化した。§2の配置と�
 - 2026-12-18: v1.6に正本化。D13 (地図を机上の3D地形模型に置き換え、「既存の無料で使えるものを大きく活かす」方針で前作コード・既同梱CC0/OFL素材・Unity標準のみで構成し、有料アセットと追加パッケージは使わない) を§16に追加し、§2/§5.5/§9に反映
 - 2026-12-18: v1.7に正本化。§16に追記。D13の実装にあたり破壊的再構成を許可 (現行の地図実装と3カラム配置への互換は維持しない)。維持するのはコア不変 (stateHash)、D1〜D12のうち本節と矛盾しない決定、§7無料原則、調査ループ10の描画制約、I-32、色覚多様性
 - 2026-12-18: v1.8に正本化。§14に追記。D10の既定言語を日本語からEnglishへ変更 (いったん、Unity Fellowship申請で審査員が英語UIで触れるため)。PlayerPrefs保存済みの設定は優先、条文/RIA/SLMは日本語のみのまま、発売時の既定は改めて採決。§5.7にも反映
+- 2026-12-18: v1.9に正本化。§17にD10〜D13実装 (main `c7c8a93e8e`) の検収記録を追加 (変更範囲・検査結果・実装時の読み・docs訂正・後続タスク)。§14のフォント注記を実測に合わせて修正
