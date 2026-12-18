@@ -285,8 +285,13 @@ namespace StatuteCity.Game
         {
             if (_font == null)
             {
-                // The built-in font has no Japanese glyphs, so ask the OS for one and fall back to English when it has none.
-                _font = Font.CreateDynamicFontFromOSFont(new[] { "Noto Sans CJK JP", "Noto Sans JP", "Droid Sans Fallback", "Yu Gothic UI", "Meiryo", "Hiragino Sans", "MS Gothic" }, 16);
+                // The built-in font has no Japanese glyphs. Use the bundled Noto Sans JP (the source font of the desk's TMP asset,
+                // imported as a dynamic font with its data included). Only without it ask the OS, and fall back to English when the
+                // OS has none either. Asking the OS first broke on Linux PCs whose "Noto Sans CJK JP" is a variable-font TTC that
+                // Unity cannot read: every label became an error message, logged every frame (PC play check F1/F2).
+                TMPro.TMP_FontAsset sans = Ui.UiFonts.SansRegular;
+                _font = sans != null ? sans.sourceFontFile : null;
+                if (_font == null) _font = Font.CreateDynamicFontFromOSFont(new[] { "Noto Sans JP", "Noto Sans CJK JP", "Droid Sans Fallback", "Yu Gothic UI", "Meiryo", "Hiragino Sans", "MS Gothic" }, 16);
                 _font.RequestCharactersInTexture("設定助言", 16);
                 _japanese = _font.HasCharacter('設') && _font.HasCharacter('助');
                 _styleHeight = -1;

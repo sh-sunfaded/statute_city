@@ -362,9 +362,10 @@ namespace StatuteCity.Game.Ui
                 // confidence = 1 - ambiguity, five blocks
                 int confidence = Constants.Scale - p.Value.Ambiguity;
                 int filled = Mathf.Clamp(Mathf.RoundToInt(confidence / 200f), 0, 5);
-                sb.Append("<color=").Append(UiTheme.Tag(UiTheme.Vermilion)).Append('>').Append(new string('■', filled)).Append("</color>");
+                // the blocks and "信頼度 n%" wrap as one piece, never inside the word (PC play check F6)
+                sb.Append("<nobr><color=").Append(UiTheme.Tag(UiTheme.Vermilion)).Append('>').Append(new string('■', filled)).Append("</color>");
                 sb.Append("<color=").Append(UiTheme.Tag(UiTheme.InkFaint)).Append('>').Append(new string('■', 5 - filled)).Append("</color>");
-                sb.Append(" 信頼度 ").Append((confidence / 10).ToString(CultureInfo.InvariantCulture)).Append('%');
+                sb.Append(" 信頼度 ").Append((confidence / 10).ToString(CultureInfo.InvariantCulture)).Append("%</nobr>");
             }
             if (lines.Count > shown) sb.Append("\n<color=").Append(UiTheme.Tag(UiTheme.InkSoft)).Append(">ほか ").Append(lines.Count - shown).Append(" 条</color>");
             return sb.ToString();

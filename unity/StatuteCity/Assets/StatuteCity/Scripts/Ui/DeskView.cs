@@ -41,6 +41,7 @@ namespace StatuteCity.Game.Ui
         private readonly List<Tab> _tabs = new List<Tab>();
         private int _selectedTab;
         private int _columns = 3;
+        private float _newsX, _newsW, _rightH;   // the right column in three columns (FitNews)
         private string _shownNarration;
         private GameObject _skipCatcher;
         private bool _forceSkipHint;
@@ -293,6 +294,7 @@ namespace StatuteCity.Game.Ui
                 _map.OnState(s, report);
                 _news.OnState(s, report, _drawnRevision, narration, fromModel);
                 _ledger.OnState(s);
+                FitNews();   // the headline of the new issue may need more room
                 _shownNarration = narration;
                 Balance bal = _session.Engine.Data.Balance;
                 _hudTurn.text = "ターン " + s.Turn + "/" + bal.TurnLimit;
@@ -303,6 +305,7 @@ namespace StatuteCity.Game.Ui
             {
                 _shownNarration = narration;
                 _news.SetBody(narration, fromModel);
+                FitNews();
             }
             if (_slm != null && _slm.TakeToast()) ShowToast("助言: オフラインのため定型文");
         }
@@ -370,12 +373,12 @@ namespace StatuteCity.Game.Ui
                 }
                 Show(_documents.Paper, 0f, 0f, left, bodyH);
                 Show(_map.Paper, left + DeskConstants.Gap, 0f, center, bodyH);
-                float rx = left + center + DeskConstants.Gap * 2f;
-                // the newspaper gets at least the room its headings and two lines of body need (device check finding 1)
-                float newsH = Mathf.Round((bodyH - DeskConstants.Gap) * 0.38f);
-                newsH = Mathf.Min(Mathf.Max(newsH, Mathf.Ceil(_news.MinHeight(right))), Mathf.Round((bodyH - DeskConstants.Gap) * 0.62f));
-                Show(_news.Paper, rx, 0f, right, newsH);
-                Show(_ledger.Paper, rx, newsH + DeskConstants.Gap, right, bodyH - newsH - DeskConstants.Gap);
+                _newsX = left + center + DeskConstants.Gap * 2f;
+                _newsW = right;
+                _rightH = bodyH;
+                _news.Paper.Root.gameObject.SetActive(true);
+                _ledger.Paper.Root.gameObject.SetActive(true);
+                FitNews();
                 foreach (Tab t in _tabs) t.Button.gameObject.SetActive(false);
             }
             else if (columns == 2)
@@ -393,6 +396,21 @@ namespace StatuteCity.Game.Ui
                 Show(_tabs[_selectedTab].Panel, 0f, 0f, bodyW, bodyH);
             }
             RefreshTabs();
+        }
+
+        /// <summary>
+        /// Three columns: splits the right column between the newspaper and the ledger. The newspaper gets at least the room
+        /// its headings and two lines of body need (device check finding 1). Run again whenever the issue changes, because a
+        /// longer headline or a larger text scale wraps to more lines (PC play check F3).
+        /// </summary>
+        private void FitNews()
+        {
+            if (_columns != 3 || _newsW <= 0f) return;
+            float share = _rightH - DeskConstants.Gap;
+            float newsH = Mathf.Round(share * 0.38f);
+            newsH = Mathf.Min(Mathf.Max(newsH, Mathf.Ceil(_news.MinHeight(_newsW))), Mathf.Round(share * 0.62f));
+            Show(_news.Paper, _newsX, 0f, _newsW, newsH);
+            Show(_ledger.Paper, _newsX, newsH + DeskConstants.Gap, _newsW, _rightH - newsH - DeskConstants.Gap);
         }
 
         private static void Show(PaperPanel p, float x, float y, float w, float h)
@@ -445,6 +463,7 @@ namespace StatuteCity.Game.Ui
             _appliedTextScale = UiSettings.TextScale;
             ScaledText.ApplyAll(_appliedTextScale);
             _documents.ApplyTextScale();
+            FitNews();   // larger text wraps the headings to more lines (PC play check F3)
         }
 
         private void BuildToast(RectTransform root)
@@ -474,9 +493,9 @@ namespace StatuteCity.Game.Ui
         }
 
         /// <summary>
-        /// A transparent layer over the desk while a skippable animation runs (D4): a tap completes it. Its hint sits at the
-        /// bottom centre inside the safe area, on a dark label so it reads on any part of the desk (device check finding 4:
-        /// at the screen's edge it was cut and ran into the "Development Build" mark at the bottom right).
+        /// A transparent layer over the desk while a skippable animation runs (D4): a tap completes it. Its hint sits in the
+        /// middle of the header strip inside the safe area, on a dark label (device check finding 4: at the screen's bottom
+        /// edge it was cut and ran into the "Development Build" mark; PC play check F8: at the bottom centre it covered the map).
         /// </summary>
         private void BuildSkipCatcher(RectTransform parent)
         {
@@ -487,9 +506,11 @@ namespace StatuteCity.Game.Ui
             b.transition = UnityEngine.UI.Selectable.Transition.None;
             b.onClick.AddListener(Tweens.CompleteSkippable);
             var label = UiFactory.Image("HintBack", img.transform, new Color(0.10f, 0.07f, 0.04f, 0.72f), PaperArt.Rounded, true);
-            label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            label.rectTransform.pivot = new Vector2(0.5f, 0f);
-            label.rectTransform.anchoredPosition = new Vector2(0f, 10f);
+            // in the middle of the header strip, between the title and the HUD: inside the safe area and clear of the papers
+            // (at the bottom it covered the map's legend while the stamp played, PC play check F8)
+            label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            label.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            label.rectTransform.anchoredPosition = new Vector2(0f, -DeskConstants.HeaderHeight / 2f);
             var fit = label.gameObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
             fit.padding = new RectOffset(14, 14, 5, 6);
             fit.childControlWidth = fit.childControlHeight = true;
@@ -511,6 +532,14 @@ namespace StatuteCity.Game.Ui
             if (_fpsWindowStart <= 0f) { _fpsWindowStart = now; _fpsFrames = 0; return; }
             float span = now - _fpsWindowStart;
             if (span < DeskConstants.FpsSampleSeconds) return;
+            if (span > DeskConstants.FpsSampleSeconds * 2f)
+            {
+                // a pause (the app in the background, the editor's Pause/Step) or a long hitch, not a slow frame rate:
+                // start a new sample instead of counting it (PC play check F5)
+                _fpsWindowStart = now;
+                _fpsFrames = 0;
+                return;
+            }
             float fps = _fpsFrames / span;
             _fpsWindowStart = now;
             _fpsFrames = 0;

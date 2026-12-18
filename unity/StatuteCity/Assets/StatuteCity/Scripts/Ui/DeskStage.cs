@@ -216,8 +216,8 @@ namespace StatuteCity.Game.Ui
         }
 
         /// <summary>
-        /// The faint parallax (UI spec §11 D6): the desk drifts a few units against the pointer and turns a fraction of a
-        /// degree, smoothed. Off with reduced motion, in batch runs and without a mouse.
+        /// The faint parallax (UI spec §11 D6): the desk drifts a few units against the pointer and turns a tenth of a degree,
+        /// smoothed. Off with reduced motion, in batch runs and without a mouse.
         /// </summary>
         public void Tick()
         {
@@ -231,7 +231,9 @@ namespace StatuteCity.Game.Ui
             _drift = Vector2.Lerp(_drift, target, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 3f));
             float units = UiSettings.Parallax * _unitsToWorld;
             Transform t = DeskCamera.transform;
-            Quaternion turn = Quaternion.AngleAxis(_drift.x * 0.4f, Vector3.up) * Quaternion.AngleAxis(-_drift.y * 0.3f, _baseRotation * Vector3.right);
+            // a turn of a tenth of a degree: at 0.4°/0.3° the desk moved 20/34 px corner to corner on a 1888x954 view, more than
+            // the "few pixels" of §11 D6 (PC play check F4)
+            Quaternion turn = Quaternion.AngleAxis(_drift.x * 0.1f, Vector3.up) * Quaternion.AngleAxis(-_drift.y * 0.075f, _baseRotation * Vector3.right);
             Vector3 offset = _baseRotation * new Vector3(_drift.x * units, _drift.y * units, 0f);
             t.SetPositionAndRotation(_basePosition + offset, turn * _baseRotation);
         }
