@@ -4,7 +4,7 @@
 
 - 実際の基準コミット: `68ab1d6bb6fe9a32420296d9788a2de81ff0df35` (PR #3 のマージコミット)
 - ブランチ: `feat/medieval-city-map-b`
-- PR: 作成後に本節へURLを追記する
+- PR: https://github.com/sh-sunfaded/statute_city/pull/4
 - main への直接 push と merge は行っていない。計画Bの作業はこの専用ブランチだけで行った。
 - 基準コミットに `998c7c6144bfaaaee3748e4ea06629a447bd2f1b` が含まれることを確認し、計画Aの独立検収を B0 として先に実施した。
 
