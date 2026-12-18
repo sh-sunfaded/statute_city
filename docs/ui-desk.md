@@ -106,7 +106,7 @@ Linux PC の仮想画面だけで作った (D9)。Android のビルドと実機�
 
 - `scripts/ci/run-checks.sh linux` と `linux-release`: バッチ8本 [A] + 06 [B] 全緑、stateHash は期待値どおり (不変)。
 - `DOTNET_ROLL_FORWARD=Major dotnet test`: 344 件すべて合格。
-- ゲームロジック (コア・ブリッジ・バッチ) は変えていない。`BridgeBootstrap` はスクショの提供元に2台のカメラを渡すだけ、`UnityScreenshotProvider` は複数カメラを順に描いて 4x MSAA で解決するように変えた。
+- ゲームロジック (コア・ブリッジ・バッチ) は変えていない。`BridgeBootstrap` と `UnityScreenshotProvider` (複数カメラを順に描いて 4x MSAA で解決する既存の構成) は、この実装のコミットでは変更していない (最終更新は `2746e37269`。検収時に git 履歴で確認して訂正)。
 
 ## PC試運転 (プロンプト v1.0、2026-12-18、ブランチ feat/pc-play-check、main ed279f17d 時点)
 
