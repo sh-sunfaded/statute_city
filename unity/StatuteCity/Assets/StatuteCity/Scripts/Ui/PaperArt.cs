@@ -110,6 +110,74 @@ namespace StatuteCity.Game.Ui
             }
         }
 
+        private static Sprite _inkRing, _inkBleed;
+
+        /// <summary>
+        /// The ring of a stamped imprint (white, tint vermilion): a hand-inked ring whose width and density wander a little,
+        /// with grain where the ink did not take (UI spec §11 D6, the physical stamp).
+        /// </summary>
+        public static Sprite InkRing
+        {
+            get
+            {
+                if (_inkRing != null) return _inkRing;
+                const int s = 192;
+                var t = NewTexture("InkRing", s, s, TextureWrapMode.Clamp);
+                var px = new Color32[s * s];
+                float c = s / 2f;
+                for (int y = 0; y < s; y++)
+                {
+                    for (int x = 0; x < s; x++)
+                    {
+                        float dx = x + 0.5f - c, dy = y + 0.5f - c;
+                        float d = Mathf.Sqrt(dx * dx + dy * dy);
+                        float ang = Mathf.Atan2(dy, dx);
+                        float wobble = (Mathf.PerlinNoise(3.1f + Mathf.Cos(ang) * 1.7f, 7.3f + Mathf.Sin(ang) * 1.7f) - 0.5f) * 5f;
+                        float outer = c - 4f + wobble * 0.6f, inner = outer - 13f - wobble;
+                        float ring = Mathf.Clamp01(outer - d) * Mathf.Clamp01(d - inner);
+                        float density = 0.72f + 0.28f * Mathf.PerlinNoise(x * 0.045f + 11f, y * 0.045f + 5f);
+                        float grain = Mathf.PerlinNoise(x * 0.42f + 2f, y * 0.42f + 9f) < 0.26f ? 0.35f : 1f;
+                        px[y * s + x] = new Color(1f, 1f, 1f, ring * density * grain);
+                    }
+                }
+                t.SetPixels32(px);
+                t.Apply(false, true);
+                return _inkRing = Sprite.Create(t, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f));
+            }
+        }
+
+        /// <summary>
+        /// Ink soaking into the paper around a fresh imprint (white, tint vermilion): a soft blot with a ragged edge that
+        /// grows for a moment after the stamp lands.
+        /// </summary>
+        public static Sprite InkBleed
+        {
+            get
+            {
+                if (_inkBleed != null) return _inkBleed;
+                const int s = 160;
+                var t = NewTexture("InkBleed", s, s, TextureWrapMode.Clamp);
+                var px = new Color32[s * s];
+                float c = s / 2f;
+                for (int y = 0; y < s; y++)
+                {
+                    for (int x = 0; x < s; x++)
+                    {
+                        float dx = (x + 0.5f - c) / c, dy = (y + 0.5f - c) / c;
+                        float d = Mathf.Sqrt(dx * dx + dy * dy);
+                        float n = Mathf.PerlinNoise(x * 0.06f + 4f, y * 0.06f + 1f) * 0.6f + Mathf.PerlinNoise(x * 0.17f + 8f, y * 0.17f + 3f) * 0.4f;
+                        float edge = d + (n - 0.5f) * 0.32f;
+                        float a = 1f - Smooth(Mathf.Clamp01((edge - 0.55f) / 0.4f));
+                        a *= 0.55f + 0.45f * n;
+                        px[y * s + x] = new Color(1f, 1f, 1f, a);
+                    }
+                }
+                t.SetPixels32(px);
+                t.Apply(false, true);
+                return _inkBleed = Sprite.Create(t, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f));
+            }
+        }
+
         /// <summary>A white anti-aliased disc (tint with Image.color).</summary>
         public static Sprite Circle
         {

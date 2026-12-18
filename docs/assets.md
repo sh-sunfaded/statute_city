@@ -22,6 +22,9 @@
 | 紙 (3層グラデ・横罫・影)、判子の面 (放射グラデ)、印影、pips、警告の三角、机のビネット | 前作 styles.css の値をコードで描いたテクスチャ (`PaperArt`) | `Assets/StatuteCity/Scripts/Ui/PaperArt.cs` |
 | 押印・フェードのアニメーション | 自作の小さなトウィーン (DOTween の代わり。UI詳細設計書 §7 2026-12-18) | `Assets/StatuteCity/Scripts/Ui/Tweens.cs` |
 | 木目 (ambientCG が無いときの代替) | 前作 `.desk` の繰り返しグラデを描画 | `PaperArt.Wood` |
+| 朱肉の輪と滲み (押印の印影、本格机UI試作 D6) | Perlin ノイズで縁を揺らした輪とにじみをコードで描画 | `PaperArt.InkRing` / `PaperArt.InkBleed` |
+| 3D の机・紙の厚みと落ち影・ランプの光・奥行きのぼかし (D6) | ワールド空間の Canvas を机の面に寝かせ、パースカメラで見る。光とぼかしは自作のイメージエフェクト (ビルトイン RP の OnRenderImage、リアルタイム影なし) | `Scripts/Ui/DeskStage.cs`、`Scripts/Ui/DeskLens.cs`、`Resources/Ui/Shaders/DeskLens.shader` |
+| 効果音 3種 (押印・紙めくり・タブ切替、D6) | numpy で合成した自作音 (外部の録音・素材なし)。作者がCC0で提供 (`Licenses/CC0-1.0.txt`)。`python3 scripts/make-sounds.py` で同じ波形を再生成できる (乱数の種は固定) | `Resources/Ui/Sounds/stamp.wav` / `paper.wav` / `tab.wav`、`scripts/make-sounds.py` |
 
 ## 候補のまま未導入
 
@@ -29,5 +32,5 @@
 |---|---|
 | DOTween (Asset Store 無料) | Asset Store からの取得はプレイヤーのアカウントが要り自動化できないため、同じ数値の自作トウィーンにした (2026-12-18 ユーザー決定) |
 | Kenney UI Pack / Fantasy UI Borders / Particle Pack (CC0) | 紙・額縁・ボタンはコードで描けたため P0 では不要。判子の煙・紙吹雪は未実装 |
-| 効果音 | P0 では無音 (UI詳細設計書 §5.4) |
+| Kenney の効果音 (Interface Sounds / Impact Sounds、CC0) | 本格机UI試作 (D6) で候補にしたが、この環境から kenney.nl の取得が拒否された (HTTP 403)。設計書 §11 D6 の「CC0」は自作音のCC0提供で満たし、上の自作3種で代替した (2026-12-18)。後で差し替えるときは同じファイル名で置き換え、この表を更新する |
 | EmojiOne のスプライト (TMP Essential Resources に含まれる) | ライセンスの記載が不明確なため使わない。TMP Settings の既定スプライトから外し、`Assets/TextMesh Pro/` から削除した (2026-12-18) |

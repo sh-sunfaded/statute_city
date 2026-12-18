@@ -21,7 +21,7 @@ namespace StatuteCity.Game
     ///   -bridgeSeed N       seed before the first /reset (default 0)
     ///   -screenshotDir DIR  /screenshot output (default: Application.persistentDataPath/screenshots)
     ///   -slmMock            ignore a saved Gemini key and answer from templates only
-    /// The desk (DeskView, uGUI on a Screen Space - Camera canvas) is what /screenshot captures. The settings dialog of SlmPanel
+    /// The desk (DeskView: uGUI papers on a 3D desk and a flat HUD, two cameras) is what /screenshot captures. The settings dialog of SlmPanel
     /// is IMGUI and not part of /screenshot.
     /// Headless batch run: ./StatuteCity.x86_64 -batchmode -logFile - -bridgeJson /tmp/bridge.json
     /// (do not pass -nographics if /screenshot is needed).
@@ -95,7 +95,7 @@ namespace StatuteCity.Game
             _server.Log.LineWritten += line => Debug.Log("[StatuteCity.Bridge] " + line);
             panel.Bind(_server.Session, _server.Slm, slmProvider);
             view.Bind(_server.Session, panel);
-            var started = _server.Start(dispatcher, new UnityScreenshotProvider(dispatcher, () => view.Camera));
+            var started = _server.Start(dispatcher, new UnityScreenshotProvider(dispatcher, () => view.Cameras));
             if (!started.IsOk)
             {
                 Debug.LogError("[StatuteCity] bridge failed to start: " + started.Error);

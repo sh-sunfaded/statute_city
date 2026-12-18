@@ -62,9 +62,12 @@ namespace StatuteCity.Game.Ui
         private void Build(Transform parent)
         {
             Paper = UiFactory.Paper("Ledger", parent, 16f, 10f);
-            // the ledger scrolls when the column is too short (UI spec §2: the side columns may scroll)
-            var c = UiFactory.ScrollContent(Paper);
+            // The ledger scrolls when the column is too short (UI spec §2: the side columns may scroll). The detail toggle and
+            // the seven folded bars are pinned to the bottom so all sixteen bars stay in view (D1; device check finding 3).
+            var c = UiFactory.ScrollWithFooter(Paper, 2f, out RectTransform footer);
             UiFactory.VStack(c, 1f);
+            UiFactory.VStack(footer, 0f);
+            UiFactory.Rule("FooterRule", footer, UiTheme.InkFaint);
 
             var title = UiFactory.Text("Title", c, UiFonts.SansRegular, UiTheme.PanelTitleSize, UiTheme.InkSoft, TextAlignmentOptions.TopLeft, 0.3f);
             title.text = "台帳　十六分野の重み";
@@ -79,14 +82,14 @@ namespace StatuteCity.Game.Ui
             foreach (int a in Society) AxisRow(c, a);
 
             // detail: a toggle header, the folded bars, and the rows shown when open
-            var head = UiFactory.Button("DetailToggle", c, "", UiFonts.SansRegular, UiTheme.SectionLabelSize, UiTheme.InkSoft,
+            var head = UiFactory.Button("DetailToggle", footer, "", UiFonts.SansRegular, UiTheme.SectionLabelSize, UiTheme.InkSoft,
                 new Color(0f, 0f, 0f, 0f), ToggleDetail, out _detailToggle);
             _detailToggle.alignment = TextAlignmentOptions.MidlineLeft;
             _detailToggle.characterSpacing = UiTheme.Em(0.2f);
             _detailToggle.rectTransform.offsetMin = new Vector2(0f, 0f);
             UiFactory.Layout(head, 26f, 0f, 26f);   // a touchable header even though the label is small (the folded bars below are part of the toggle too)
-            _detailMinis = UiFactory.Rect("Folded", c);
-            UiFactory.Layout(_detailMinis, 36f, 0f, 36f);
+            _detailMinis = UiFactory.Rect("Folded", footer);
+            UiFactory.Layout(_detailMinis, 42f, 0f, 42f);
             var minis = UiFactory.HStack(_detailMinis, 6f, TextAnchor.LowerLeft);
             minis.childControlHeight = true;
             minis.childForceExpandHeight = true;
@@ -204,14 +207,14 @@ namespace StatuteCity.Game.Ui
             var groove = UiFactory.Image("Groove", col, UiTheme.InkFaint, PaperArt.Rounded, true);
             groove.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             groove.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            groove.rectTransform.offsetMin = new Vector2(-3f, 14f);
+            groove.rectTransform.offsetMin = new Vector2(-3f, 18f);   // room for the label at text scale 1.3
             groove.rectTransform.offsetMax = new Vector2(3f, 0f);
             var fill = UiFactory.Image("Fill", groove.transform, UiTheme.Vermilion);
             var label = UiFactory.Text("No", col, UiFonts.SansRegular, UiTheme.SectionLabelSize, UiTheme.InkSoft, TextAlignmentOptions.Bottom);
             label.rectTransform.anchorMin = new Vector2(0f, 0f);
             label.rectTransform.anchorMax = new Vector2(1f, 0f);
             label.rectTransform.pivot = new Vector2(0.5f, 0f);
-            label.rectTransform.sizeDelta = new Vector2(0f, 13f);
+            label.rectTransform.sizeDelta = new Vector2(0f, 16f);
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.text = ShortName(axis);
             _minis[axis] = new Mini { Fill = fill.rectTransform, FillImage = fill };

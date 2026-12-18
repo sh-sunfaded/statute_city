@@ -26,7 +26,11 @@ namespace StatuteCity.Game.Ui
 
         /// <summary>Below this safe-area width the desk uses two columns and tabs; below TwoColumnMin one column (spec §2, I-39).</summary>
         public const float ThreeColumnMin = 1280f;
-        public const float TwoColumnMin = 1100f;
+        /// <summary>
+        /// 900 (was 1100): a landscape phone (about 960 units) gets two columns and tabs, the default the edge 40 neo device check
+        /// chose once its findings 2 and 5 were fixed (UI spec §11 D7, prototype v1.2; see docs/ui-desk.md).
+        /// </summary>
+        public const float TwoColumnMin = 900f;
 
         /// <summary>Panel open / bring-to-hand transition (FOCUS_TRANSITION_MS).</summary>
         public const float FocusSeconds = 0.35f;

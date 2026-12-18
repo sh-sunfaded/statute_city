@@ -9,14 +9,15 @@ using UnityEngine.EventSystems;
 namespace StatuteCity.Game.Ui
 {
     /// <summary>
-    /// The desk (UI spec v1.0): "documents on a desk and a spread map", built in uGUI at startup. It replaces CityView's
-    /// own meshes. Layout (2026-12-18): header strip 52 with the title and the top-right HUD (turn, loopholes, ending,
-    /// settings); left = documents (statute input), centre = map, right = newspaper and the sixteen-axis ledger.
-    /// Narrower than 1280 units: two columns and tabs; narrower than 1100: one column and tabs (or a forced layout from settings).
+    /// The desk (UI spec v1.0, §11 D6): "documents on a desk and a spread map", built in uGUI at startup. The papers lie on a
+    /// 3D wooden desk seen from above and in front by a perspective camera (DeskStage); the header strip 52 with the title and
+    /// the top-right HUD (turn, loopholes, ending, settings), the toast and the overlays are drawn flat on top by a second camera.
+    /// Layout (2026-12-18): left = documents (statute input), centre = map, right = newspaper and the sixteen-axis ledger.
+    /// Narrower than 1280 units: two columns and tabs; narrower than 900: one column and tabs (or a forced layout from settings).
     ///
-    /// The canvas is Screen Space - Camera so that Camera.Render (the bridge's /screenshot) captures it, in release builds too.
-    /// It reads the session on the main thread when its revision changes; the only thing it does to the game is SubmitTurn
-    /// from the seal, the same call the bridge makes.
+    /// Both cameras draw for Camera.Render (the bridge's /screenshot), in release builds too. The desk reads the session on
+    /// the main thread when its revision changes; the only thing it does to the game is SubmitTurn from the seal, the same
+    /// call the bridge makes.
     /// </summary>
     public sealed class DeskView : MonoBehaviour
     {
@@ -27,10 +28,10 @@ namespace StatuteCity.Game.Ui
         private DeskLayoutMode _appliedLayout = (DeskLayoutMode)(-1);
         private float _appliedTextScale = -1f;
 
-        private Canvas _canvas;
+        private Canvas _canvas;   // the HUD canvas (header, toast, overlays)
         private UnityEngine.UI.CanvasScaler _scaler;
+        private DeskStage _stage;
         private RectTransform _safe, _desk, _body, _tabBar;
-        private UnityEngine.UI.RawImage _wood;
         private TextMeshProUGUI _hudTurn, _hudLoophole, _hudEnding;
         private DocumentPanel _documents;
         private MapPanel _map;
@@ -42,6 +43,7 @@ namespace StatuteCity.Game.Ui
         private int _columns = 3;
         private string _shownNarration;
         private GameObject _skipCatcher;
+        private bool _forceSkipHint;
         private GameObject _modalBlocker;
         private RectTransform _toast;
         private TextMeshProUGUI _toastText;
@@ -61,7 +63,13 @@ namespace StatuteCity.Game.Ui
             public TextMeshProUGUI Text;
         }
 
+        /// <summary>The desk camera (perspective); <see cref="Cameras"/> lists both cameras in drawing order.</summary>
         public Camera Camera { get; private set; }
+
+        public Camera[] Cameras
+        {
+            get { return _stage != null ? new[] { _stage.DeskCamera, _stage.HudCamera } : new[] { Camera }; }
+        }
 
         public void Bind(BridgeSession session, SlmPanel slm)
         {
@@ -80,22 +88,17 @@ namespace StatuteCity.Game.Ui
                 Camera = go.AddComponent<Camera>();
                 go.tag = "MainCamera";
             }
-            Camera.orthographic = true;
-            Camera.transform.position = new Vector3(0f, 0f, -10f);
-            Camera.clearFlags = CameraClearFlags.SolidColor;
-            Camera.backgroundColor = UiTheme.Desk;
-            Camera.rect = new Rect(0f, 0f, 1f, 1f);   // the whole screen: the canvas keeps the safe area itself
-            Camera.cullingMask = 1 << 5;             // UI layer
+            _stage = new DeskStage(transform, Camera);
             // A phone defaults to 30 fps; the desk aims at 45+ (UI spec §9). Batch runs keep their own frame rate.
             if (!Application.isBatchMode) Application.targetFrameRate = 60;
             if (Application.isBatchMode) UseVirtualScreen();
 
-            var canvasGo = new GameObject("DeskCanvas", typeof(RectTransform));
-            canvasGo.layer = 5;
+            var canvasGo = new GameObject("HudCanvas", typeof(RectTransform));
+            canvasGo.layer = DeskStage.HudLayer;
             canvasGo.transform.SetParent(transform, false);
             _canvas = canvasGo.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            _canvas.worldCamera = Camera;
+            _canvas.worldCamera = _stage.HudCamera;
             _canvas.planeDistance = 5f;
             _canvas.pixelPerfect = false;
             _scaler = canvasGo.AddComponent<UnityEngine.UI.CanvasScaler>();
@@ -113,23 +116,15 @@ namespace StatuteCity.Game.Ui
             }
 
             var root = (RectTransform)canvasGo.transform;
-            // the wooden desk under everything, edge to edge (outside the safe area too)
-            var deskColour = UiFactory.Image("DeskColour", root, UiTheme.Desk);
-            UiFactory.Stretch(deskColour.rectTransform);
-            _wood = UiFactory.Raw("Wood", root, PaperArt.Wood, WoodTint());
-            UiFactory.Stretch(_wood.rectTransform);
-            _wood.gameObject.AddComponent<TileToSize>().Unit = new Vector2(512f, 512f);
-            var light = UiFactory.Raw("Light", root, PaperArt.Vignette, Color.white);
-            UiFactory.Stretch(light.rectTransform);
-
             _safe = UiFactory.Rect("SafeArea", root);
-            _desk = UiFactory.Rect("Desk", _safe);
             BuildHeader();
+            // the papers' layout lives on the desk's canvas
+            _desk = _stage.Papers;
             _body = UiFactory.Rect("Body", _desk);
             _tabBar = UiFactory.Rect("Tabs", _desk);
             UiFactory.HStack(_tabBar, 4f, TextAnchor.LowerLeft);
-            BuildToast(root);
-            BuildSkipCatcher(root);
+            BuildToast(_safe);
+            BuildSkipCatcher(_safe);
             // while the (IMGUI) settings dialog is open, taps must not reach the desk underneath (the seal above all)
             var blocker = UiFactory.Image("ModalBlocker", root, new Color(0f, 0f, 0f, 0.35f));
             blocker.raycastTarget = true;
@@ -160,8 +155,9 @@ namespace StatuteCity.Game.Ui
             string sc = Arg("-deskScale");
             if (sc != null) float.TryParse(sc, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out scale);
             UiMetrics.UseVirtualScreen(w, h, scale);
-            _virtualTarget = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { name = "VirtualScreen" };
-            Camera.targetTexture = _virtualTarget;
+            _virtualTarget = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { name = "VirtualScreen", antiAliasing = 4 };
+            _stage.DeskCamera.targetTexture = _virtualTarget;
+            _stage.HudCamera.targetTexture = _virtualTarget;
         }
 
         private static string Arg(string name)
@@ -180,17 +176,9 @@ namespace StatuteCity.Game.Ui
             return v != null && int.TryParse(v, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) && n > 0 ? n : fallback;
         }
 
-        private static Color WoodTint()
-        {
-            // the photographed wood is lighter than the desk colour; darken it towards #3B2A1A. The drawn fallback is white
-            // with dark streaks, so it takes the desk colour directly.
-            bool photo = PaperArt.Wood.name != "WoodDrawn";
-            return photo ? new Color(0.42f, 0.33f, 0.26f, 1f) : UiTheme.Desk;
-        }
-
         private void BuildHeader()
         {
-            var header = UiFactory.Rect("Header", _desk);
+            var header = UiFactory.Rect("Header", _safe);
             header.anchorMin = new Vector2(0f, 1f);
             header.anchorMax = new Vector2(1f, 1f);
             header.pivot = new Vector2(0.5f, 1f);
@@ -236,6 +224,19 @@ namespace StatuteCity.Game.Ui
             _news = new NewspaperPanel(_body, data);
             _ledger = new LedgerPanel(_body, data.Balance);
             _papers.AddRange(new[] { _documents.Paper, _map.Paper, _news.Paper, _ledger.Paper });
+            // each paper lies a few units above the desk, the newspaper on top of the pile
+            UiFactory.Raise(_documents.Paper, 6f);
+            UiFactory.Raise(_map.Paper, 4f);
+            UiFactory.Raise(_news.Paper, 7f);
+            UiFactory.Raise(_ledger.Paper, 5f);
+            // screenshot aids (batch runs finish every animation at once): -deskStampAt P freezes the stamp at progress P,
+            // -deskShowSkipHint shows the D4 skip layer. Presentation only; nothing is submitted.
+            string stampAt = Arg("-deskStampAt");
+            if (stampAt != null && float.TryParse(stampAt, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float at))
+            {
+                _documents.PreviewStamp(Mathf.Clamp01(at));
+            }
+            _forceSkipHint = Arg("-deskShowSkipHint") != null || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-deskShowSkipHint") >= 0;
             AddTab("書類", _documents.Paper);
             AddTab("地図", _map.Paper);
             AddTab("新聞", _news.Paper);
@@ -268,12 +269,13 @@ namespace StatuteCity.Game.Ui
         private void Update()
         {
             if (_documents == null) return;
+            _stage.Tick();
             if (_screenSignature != UiMetrics.Signature || _appliedLayout != UiSettings.Layout) LayoutDesk();
             if (!Mathf.Approximately(_appliedTextScale, UiSettings.TextScale)) ApplyTextScale();
             _documents.Tick();
             Redraw();
             UpdateToast();
-            _skipCatcher.SetActive(Tweens.AnySkippable && _session.State.Turn >= UiSettings.RepeatSkipFromTurn);
+            _skipCatcher.SetActive(_forceSkipHint || (Tweens.AnySkippable && _session.State.Turn >= UiSettings.RepeatSkipFromTurn));
             _modalBlocker.SetActive(_slm != null && _slm.SettingsOpen);
             GuardPerformance();
         }
@@ -314,39 +316,42 @@ namespace StatuteCity.Game.Ui
             _scaler.scaleFactor = UiMetrics.Scale;
             float scale = UiMetrics.Scale;
 
-            // safe area in canvas units (UiMetrics keeps notches and system bars out)
+            // safe area (UiMetrics keeps notches and system bars out): the HUD canvas uses it directly
             Rect safePx = UiMetrics.SafeAreaPx;
             float sw = UiMetrics.ScreenWidth, sh = UiMetrics.ScreenHeight;
             _safe.anchorMin = new Vector2(safePx.xMin / sw, safePx.yMin / sh);
             _safe.anchorMax = new Vector2(safePx.xMax / sw, safePx.yMax / sh);
             _safe.offsetMin = _safe.offsetMax = Vector2.zero;
-            float w = safePx.width / scale, h = safePx.height / scale;
+            float w = safePx.width / scale;
 
             DeskLayoutMode mode = UiSettings.Layout;
             int columns = mode == DeskLayoutMode.ThreeColumns ? 3 : mode == DeskLayoutMode.TwoColumns ? 2 : mode == DeskLayoutMode.OneColumn ? 1 :
                 w >= DeskConstants.ThreeColumnMin ? 3 : w >= DeskConstants.TwoColumnMin ? 2 : 1;
             // forced three columns on a narrow screen: lay out at 1280 and shrink the whole desk (smaller text)
             float shrink = columns == 3 && w < DeskConstants.ThreeColumnMin && mode == DeskLayoutMode.ThreeColumns ? w / DeskConstants.ThreeColumnMin : 1f;
-            float dw = w / shrink, dh = h / shrink;
-            _desk.anchorMin = _desk.anchorMax = new Vector2(0f, 1f);
-            _desk.pivot = new Vector2(0f, 1f);
-            _desk.anchoredPosition = Vector2.zero;
-            _desk.sizeDelta = new Vector2(dw, dh);
-            _desk.localScale = new Vector3(shrink, shrink, 1f);
             _columns = columns;
 
-            float top = DeskConstants.HeaderHeight + DeskConstants.PadTop;
-            float bodyW = dw - DeskConstants.PadX * 2f;
+            // the papers fill the band below the header, inside the safe area with the desk's margins (pixels, y up)
+            var band = Rect.MinMaxRect(
+                safePx.xMin + DeskConstants.PadX * scale,
+                safePx.yMin + DeskConstants.PadBottom * scale,
+                safePx.xMax - DeskConstants.PadX * scale,
+                safePx.yMax - (DeskConstants.HeaderHeight + DeskConstants.PadTop) * scale);
+            Vector2 canvas = _stage.Fit(new Vector2(sw, sh), band, scale, shrink);
+            float dw = canvas.x, dh = canvas.y;
+
+            float top = 0f;
+            float bodyW = dw;
             bool tabs = columns < 3;
             float tabH = tabs ? 40f : 0f;
             _tabBar.gameObject.SetActive(tabs);
             if (tabs)
             {
-                UiFactory.Place(_tabBar, DeskConstants.PadX + (columns == 2 ? bodyW * 0.55f + DeskConstants.Gap : 0f), top, 600f, tabH);
+                UiFactory.Place(_tabBar, columns == 2 ? bodyW * 0.55f + DeskConstants.Gap : 0f, top, 600f, tabH);
                 top += tabH;
             }
-            float bodyH = dh - top - DeskConstants.PadBottom;
-            UiFactory.Place(_body, DeskConstants.PadX, top, bodyW, bodyH);
+            float bodyH = dh - top;
+            UiFactory.Place(_body, 0f, top, bodyW, bodyH);
 
             foreach (PaperPanel p in _papers) p.Root.gameObject.SetActive(false);
             if (columns == 3)
@@ -366,7 +371,9 @@ namespace StatuteCity.Game.Ui
                 Show(_documents.Paper, 0f, 0f, left, bodyH);
                 Show(_map.Paper, left + DeskConstants.Gap, 0f, center, bodyH);
                 float rx = left + center + DeskConstants.Gap * 2f;
+                // the newspaper gets at least the room its headings and two lines of body need (device check finding 1)
                 float newsH = Mathf.Round((bodyH - DeskConstants.Gap) * 0.38f);
+                newsH = Mathf.Min(Mathf.Max(newsH, Mathf.Ceil(_news.MinHeight(right))), Mathf.Round((bodyH - DeskConstants.Gap) * 0.62f));
                 Show(_news.Paper, rx, 0f, right, newsH);
                 Show(_ledger.Paper, rx, newsH + DeskConstants.Gap, right, bodyH - newsH - DeskConstants.Gap);
                 foreach (Tab t in _tabs) t.Button.gameObject.SetActive(false);
@@ -398,6 +405,7 @@ namespace StatuteCity.Game.Ui
         {
             if (index == _selectedTab) return;
             _selectedTab = index;
+            DeskSounds.Tab();
             LayoutDesk();
             // bring the paper to hand: paper-fade (focus 350 ms, 120 ms with reduced motion)
             PaperPanel p = _tabs[index].Panel;
@@ -429,7 +437,7 @@ namespace StatuteCity.Game.Ui
             {
                 foreach (var s in p.Shadows) s.enabled = !UiSettings.LowQuality;
             }
-            if (UiSettings.LowQuality) _wood.enabled = false;
+            _stage.SetLowQuality(UiSettings.LowQuality);
         }
 
         private void ApplyTextScale()
@@ -446,7 +454,7 @@ namespace StatuteCity.Game.Ui
             _toast.anchorMin = _toast.anchorMax = new Vector2(0.5f, 0f);
             _toast.pivot = new Vector2(0.5f, 0f);
             _toast.sizeDelta = new Vector2(360f, 40f);
-            _toast.anchoredPosition = new Vector2(0f, 24f);
+            _toast.anchoredPosition = new Vector2(0f, 24f);   // inside the safe area, above its bottom edge
             _toastText = UiFactory.Text("Text", p.Content, UiFonts.SansRegular, UiTheme.NoteSize + 1f, UiTheme.Ink, TextAlignmentOptions.Center);
             UiFactory.Stretch(_toastText.rectTransform);
             _toast.gameObject.SetActive(false);
@@ -465,17 +473,30 @@ namespace StatuteCity.Game.Ui
             if (_toast.gameObject.activeSelf && Time.realtimeSinceStartup >= _toastUntil) _toast.gameObject.SetActive(false);
         }
 
-        /// <summary>A transparent layer over the desk while a skippable animation runs (D4): a tap completes it.</summary>
-        private void BuildSkipCatcher(RectTransform root)
+        /// <summary>
+        /// A transparent layer over the desk while a skippable animation runs (D4): a tap completes it. Its hint sits at the
+        /// bottom centre inside the safe area, on a dark label so it reads on any part of the desk (device check finding 4:
+        /// at the screen's edge it was cut and ran into the "Development Build" mark at the bottom right).
+        /// </summary>
+        private void BuildSkipCatcher(RectTransform parent)
         {
-            var img = UiFactory.Image("SkipCatcher", root, new Color(0f, 0f, 0f, 0f));
+            var img = UiFactory.Image("SkipCatcher", parent, new Color(0f, 0f, 0f, 0f));
             img.raycastTarget = true;
             UiFactory.Stretch(img.rectTransform);
             var b = img.gameObject.AddComponent<UnityEngine.UI.Button>();
             b.transition = UnityEngine.UI.Selectable.Transition.None;
             b.onClick.AddListener(Tweens.CompleteSkippable);
-            var hint = UiFactory.Text("Hint", img.transform, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.PaperOnDesk, TextAlignmentOptions.BottomRight);
-            UiFactory.Stretch(hint.rectTransform, 0f, 0f, DeskConstants.PadX, 6f);
+            var label = UiFactory.Image("HintBack", img.transform, new Color(0.10f, 0.07f, 0.04f, 0.72f), PaperArt.Rounded, true);
+            label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            label.rectTransform.pivot = new Vector2(0.5f, 0f);
+            label.rectTransform.anchoredPosition = new Vector2(0f, 10f);
+            var fit = label.gameObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+            fit.padding = new RectOffset(14, 14, 5, 6);
+            fit.childControlWidth = fit.childControlHeight = true;
+            var size = label.gameObject.AddComponent<UnityEngine.UI.ContentSizeFitter>();
+            size.horizontalFit = size.verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
+            var hint = UiFactory.Text("Hint", label.transform, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.Paper, TextAlignmentOptions.Center);
+            hint.textWrappingMode = TextWrappingModes.NoWrap;
             hint.text = "タップで演出を省略";
             _skipCatcher = img.gameObject;
             _skipCatcher.SetActive(false);
@@ -496,7 +517,7 @@ namespace StatuteCity.Game.Ui
             _lowFpsSeconds = fps < DeskConstants.LowFpsThreshold ? _lowFpsSeconds + span : 0f;
             if (_lowFpsSeconds >= DeskConstants.LowFpsWindowSeconds)
             {
-                Debug.Log("[StatuteCity] frame rate stayed below " + DeskConstants.LowFpsThreshold + " fps; shadows and the wood texture are turned off");
+                Debug.Log("[StatuteCity] frame rate stayed below " + DeskConstants.LowFpsThreshold + " fps; shadows, the wood texture, the lamp and the depth of field are turned off");
                 UiSettings.EnterLowQuality();
             }
         }

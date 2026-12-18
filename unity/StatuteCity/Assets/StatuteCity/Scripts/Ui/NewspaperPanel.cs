@@ -71,6 +71,11 @@ namespace StatuteCity.Game.Ui
             section.text = "第一面";
             _headline = UiFactory.Text("Headline", c, UiFonts.SerifBold, UiTheme.HeadlineSize, UiTheme.Ink, TextAlignmentOptions.TopLeft, 0f, 1.35f);
             _subhead = UiFactory.Text("Subhead", c, UiFonts.SerifBold, UiTheme.SubheadSize, UiTheme.Ink, TextAlignmentOptions.TopLeft, 0f, 1.4f);
+            // the headings keep their full height; the body below gives way (device check finding 1: the body ran over them)
+            UiFactory.KeepHeight(section);
+            UiFactory.KeepHeight(_headline);
+            UiFactory.KeepHeight(_subhead);
+            UiFactory.KeepHeight(_warningText);
             UiFactory.Rule("FrontRule", c, UiTheme.InkFaint);
 
             // two columns: the left column overflows into the right one (TMP linked text), with a column rule between
@@ -95,6 +100,20 @@ namespace StatuteCity.Game.Ui
             colRule.rectTransform.sizeDelta = new Vector2(1f, 0f);
 
             _source = UiFactory.Text("Source", c, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft);
+            UiFactory.KeepHeight(_source);
+        }
+
+        /// <summary>
+        /// The height the paper needs at a given width for its headings, the source line and two lines of body text
+        /// (the desk gives the newspaper at least this much, so nothing overlaps).
+        /// </summary>
+        public float MinHeight(float width)
+        {
+            Paper.Root.sizeDelta = new Vector2(width, Paper.Root.sizeDelta.y);
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(Paper.Content);
+            float headings = UnityEngine.UI.LayoutUtility.GetMinHeight(Paper.Content);
+            float twoLines = 2f * UiTheme.NewsFrontBodySize * UiSettings.TextScale * 1.7f;
+            return headings + twoLines + 16f * 2f + 8f;   // + padding top and bottom, + a little air
         }
 
         /// <summary>Redraws the issue. <paramref name="narration"/> is the latest SLM description (may be empty).</summary>
@@ -136,6 +155,7 @@ namespace StatuteCity.Game.Ui
                 Paper.Group.alpha = p;
                 Paper.Sheet.anchoredPosition = new Vector2(0f, -rise * (1f - p));
             }, null, skippable);
+            DeskSounds.Paper();
         }
 
         /// <summary>Only the body changes (the narration arrives after the state changed).</summary>
