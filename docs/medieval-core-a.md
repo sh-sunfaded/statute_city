@@ -139,7 +139,7 @@ Statute City の中世都市拡張について、実装計画 v0.1 の計画A (�
 既存ファイルへの変更:
 
 - `tests/StatuteCity.Core.Tests/TestSupport.cs`: A専用 fixture と golden の読み込み、代表20ターン条文列のヘルパーを追加。既存ヘルパーと既存テストの挙動は変えていない。
-- `.github/workflows/release.yml`: 既存の workflow file issue を修正し、secrets を `if` 条件で直接参照せずステップ内の環境変数で判定するようにした。リリース処理の内容は変えていない。
+- `.github/workflows/release.yml`: 既存の workflow file issue を修正し、secrets を `if` 条件で直接参照せずステップ内の環境変数で判定するようにした。あわせて外部アクションをコミットSHAで固定した。リリース処理の内容は変えていない。
 
 変更していないもの:
 
