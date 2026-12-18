@@ -154,9 +154,13 @@ namespace StatuteCity.Game
             // Anchored to the top of the safe area: the on-screen keyboard comes up from the bottom and must not cover the field.
             // While the keyboard is up (it takes most of a landscape phone screen) only the field and the buttons are shown,
             // in the strip above the keyboard, so that the player can see what is being typed.
+            // On a short screen (a landscape phone: 432 units on the edge 40 neo) the dialog also covers the header strip:
+            // below it the last row (depth of field, sound) was clipped off the screen (device check v1.3).
             float w = Mathf.Min(560f, safe.width - 32f);
-            float h = Mathf.Min(420f, safe.height - 64f);
-            var r = new Rect(safe.center.x - w / 2f, safe.y + UiMetrics.Margin + 52f, w, Mathf.Max(220f, h));
+            bool shortScreen = safe.height < 480f;
+            float top = shortScreen ? UiMetrics.Margin : UiMetrics.Margin + 52f;
+            float h = shortScreen ? safe.height - UiMetrics.Margin * 2f : Mathf.Min(420f, safe.height - 64f);
+            var r = new Rect(safe.center.x - w / 2f, safe.y + top, w, Mathf.Max(220f, h));
             if (_keyboardUp) r = new Rect(safe.center.x - w / 2f, safe.y + 2f, w, 128f);
             Solid(r);
             GUI.Box(r, _keyboardUp ? "" : T("設定", "Settings"), _box);

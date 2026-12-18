@@ -35,6 +35,7 @@ namespace StatuteCity.Game.Ui
         private Quaternion _baseRotation;
         private float _unitsToWorld = WorldPerUnit;
         private Vector2 _drift;
+        private float _liftTarget, _lift;   // camera slide along its up axis (world metres) that lifts the desk over the keyboard
 
         public DeskStage(Transform parent, Camera deskCamera)
         {
@@ -217,12 +218,50 @@ namespace StatuteCity.Game.Ui
 
         /// <summary>
         /// The faint parallax (UI spec §11 D6): the desk drifts a few units against the pointer and turns a tenth of a degree,
-        /// smoothed. Off with reduced motion, in batch runs and without a mouse.
+        /// smoothed. Off on phones (UI spec §6), with reduced motion, in batch runs and without a mouse.
         /// </summary>
+        /// <summary>
+        /// Lifts the desk so that <paramref name="anchor"/> (a world point on the papers) moves up the screen by
+        /// <paramref name="pixels"/>; 0 lets it down again. The camera slides along its own up axis (the view does not turn),
+        /// so taps, the lamp and the blur stay where the papers are. Eased in Tick, shortened with reduced motion.
+        /// </summary>
+        public void Lift(float pixels, Vector3 anchor)
+        {
+            if (pixels <= 0f)
+            {
+                _liftTarget = 0f;
+                return;
+            }
+            Camera cam = DeskCamera;
+            float depth = Mathf.Max(1e-3f, Vector3.Dot(anchor - _basePosition, _baseRotation * Vector3.forward));
+            float tanHalf = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            _liftTarget = pixels / Mathf.Max(1f, cam.pixelHeight) * 2f * depth * tanHalf;
+        }
+
+        /// <summary>Screen y (pixels from the bottom) of a world point as the desk stands without the lift and the parallax.</summary>
+        public float BaseScreenY(Vector3 world)
+        {
+            Camera cam = DeskCamera;
+            Vector3 local = Quaternion.Inverse(_baseRotation) * (world - _basePosition);
+            if (local.z <= 1e-4f) return 0f;
+            float tanHalf = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            return (0.5f + local.y / (2f * local.z * tanHalf)) * cam.pixelHeight;
+        }
+
+        public bool Lifted
+        {
+            get { return _liftTarget > 0f || _lift > 1e-5f; }
+        }
+
         public void Tick()
         {
+            // the lift eases in about a quarter of a second (a twentieth with reduced motion) and never overshoots
+            float rate = UiSettings.ReduceMotion ? 60f : 12f;
+            _lift = Mathf.Lerp(_lift, _liftTarget, 1f - Mathf.Exp(-Time.unscaledDeltaTime * rate));
+            if (Mathf.Abs(_lift - _liftTarget) < 1e-5f || Application.isBatchMode) _lift = _liftTarget;
+
             Vector2 target = Vector2.zero;
-            bool on = !Application.isBatchMode && !UiSettings.ReduceMotion && UiSettings.Parallax > 0f && Input.mousePresent && Screen.width > 0;
+            bool on = !Application.isBatchMode && !UiSettings.IsMobile && !UiSettings.ReduceMotion && UiSettings.Parallax > 0f && Input.mousePresent && Screen.width > 0;
             if (on)
             {
                 Vector3 m = Input.mousePosition;
@@ -234,7 +273,7 @@ namespace StatuteCity.Game.Ui
             // a turn of a tenth of a degree: at 0.4°/0.3° the desk moved 20/34 px corner to corner on a 1888x954 view, more than
             // the "few pixels" of §11 D6 (PC play check F4)
             Quaternion turn = Quaternion.AngleAxis(_drift.x * 0.1f, Vector3.up) * Quaternion.AngleAxis(-_drift.y * 0.075f, _baseRotation * Vector3.right);
-            Vector3 offset = _baseRotation * new Vector3(_drift.x * units, _drift.y * units, 0f);
+            Vector3 offset = _baseRotation * new Vector3(_drift.x * units, _drift.y * units - _lift, 0f);
             t.SetPositionAndRotation(_basePosition + offset, turn * _baseRotation);
         }
     }

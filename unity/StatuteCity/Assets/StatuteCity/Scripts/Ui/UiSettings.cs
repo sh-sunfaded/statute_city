@@ -135,6 +135,22 @@ namespace StatuteCity.Game.Ui
             get { return LoadTuning().statuteCharLimit; }
         }
 
+        /// <summary>
+        /// The depth of field before the player chooses: off on phones, where a full-screen blur costs too much frame time
+        /// (UI spec §11 D6 and research loop 10), on for PC and the editor. ui-tuning.json: depthOfField / depthOfFieldMobile.
+        /// -uiMobile makes a PC run (batch screenshots) take the phone's default.
+        /// </summary>
+        public static bool DepthOfFieldDefault
+        {
+            get { return IsMobile ? LoadTuning().depthOfFieldMobile : LoadTuning().depthOfField; }
+        }
+
+        /// <summary>A phone or tablet (Android, iOS), or a run with -uiMobile.</summary>
+        public static bool IsMobile
+        {
+            get { return Application.isMobilePlatform || Array.IndexOf(Environment.GetCommandLineArgs(), "-uiMobile") >= 0; }
+        }
+
         public static void EnterLowQuality()
         {
             if (LowQuality) return;
@@ -156,7 +172,7 @@ namespace StatuteCity.Game.Ui
             _textScaleIndex = Mathf.Clamp(PlayerPrefs.GetInt(TextScaleKey, 0), 0, DeskConstants.TextScales.Length - 1);
             int layout = PlayerPrefs.GetInt(LayoutKey, 0);
             _layout = layout >= 0 && layout <= 3 ? (DeskLayoutMode)layout : DeskLayoutMode.Auto;
-            _dof = PlayerPrefs.GetInt(DofKey, 1) != 0;
+            _dof = PlayerPrefs.GetInt(DofKey, DepthOfFieldDefault ? 1 : 0) != 0;
             _mute = PlayerPrefs.GetInt(MuteKey, 0) != 0;
             // Command-line overrides for screenshot checks (not saved): -uiTextScale 0|1|2, -uiLayout 0..3, -uiReduceMotion,
             // -uiDof 0|1, -uiMute
@@ -211,6 +227,8 @@ namespace StatuteCity.Game.Ui
             public float deskPitch = 16f;
             public float deskFov = 22f;
             public float parallax = 3f;
+            public bool depthOfField = true;
+            public bool depthOfFieldMobile = false;
         }
     }
 }

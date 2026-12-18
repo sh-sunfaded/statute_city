@@ -25,6 +25,11 @@ namespace StatuteCity.Game.Ui
         public PaperPanel Paper { get; private set; }
 
         private TMP_InputField _input;
+        private RectTransform _sealColumn;
+        private UnityEngine.UI.LayoutElement _fieldLayout;
+        private bool _compact;
+        private GameObject _caveat;
+        private UnityEngine.UI.VerticalLayoutGroup _rows;
         private TextMeshProUGUI _counter, _ria, _message, _caption;
         private UnityEngine.UI.Button _seal;
         private RectTransform _sealFace, _sealShadow, _imprint, _bleed;
@@ -52,7 +57,7 @@ namespace StatuteCity.Game.Ui
             // The input scrolls in the upper part; the counter, the RIA preview and the seal are a footer pinned to the bottom,
             // so they stay in view on a short paper and with large text (device check findings 2 and 5).
             RectTransform c = UiFactory.ScrollWithFooter(Paper, 8f, out RectTransform footer);
-            UiFactory.VStack(c, 6f);
+            _rows = UiFactory.VStack(c, 6f);
 
             var title = UiFactory.Text("Title", c, UiFonts.SansRegular, UiTheme.PanelTitleSize, UiTheme.InkSoft, TextAlignmentOptions.TopLeft, 0.3f);
             title.text = "書類　条文の起草";
@@ -62,7 +67,7 @@ namespace StatuteCity.Game.Ui
             // --- the input (TMP_InputField, multi-line) ---
             var field = UiFactory.Image("Input", c, UiTheme.WithAlpha(UiTheme.Ink, 0.04f), PaperArt.Rounded, true);
             field.raycastTarget = true;
-            UiFactory.Layout(field, 120f, 1f, 64f);
+            _fieldLayout = UiFactory.Layout(field, 120f, 1f, 64f);
             var border = UiFactory.Image("Border", field.transform, UiTheme.InkFaint, PaperArt.Rounded, true);
             UiFactory.Stretch(border.rectTransform);
             border.fillCenter = false;
@@ -101,11 +106,13 @@ namespace StatuteCity.Game.Ui
             _ria = UiFactory.Text("Ria", info, UiFonts.SansRegular, UiTheme.NoteSize, UiTheme.Ink, TextAlignmentOptions.TopLeft, 0f, 1.5f);
             var caveat = UiFactory.Text("Caveat", info, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft);
             caveat.text = "※ 見込みは曖昧さの分だけ割り引いた値で、当てにならない場合がある";
+            _caveat = caveat.gameObject;
             _message = UiFactory.Text("Message", info, UiFonts.SansRegular, UiTheme.NoteSize, UiTheme.Warning);
             _message.gameObject.SetActive(false);
 
             float s = DeskConstants.SealSize;
             var sealColumn = UiFactory.Rect("SealColumn", footer);
+            _sealColumn = sealColumn;
             var sle = sealColumn.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
             sle.preferredWidth = s + 16f;
             sle.minWidth = s + 16f;
@@ -396,6 +403,58 @@ namespace StatuteCity.Game.Ui
         }
 
         /// <summary>Called every frame by the desk: the caret moves without a value change.</summary>
+        /// <summary>The draft has the focus (the phone's keyboard is up for it).</summary>
+        public bool InputFocused
+        {
+            get { return _input != null && _input.isFocused && Paper.Root.gameObject.activeInHierarchy; }
+        }
+
+        /// <summary>
+        /// While the phone's keyboard is up the draft keeps only its minimum height (64 units, about two lines) and the RIA's
+        /// caveat is hidden, so that the footer with the seal follows right under the draft and both fit above the keyboard
+        /// (device check finding 6; on the edge 40 neo 427 px stay above Gboard). Off again when the keyboard goes.
+        /// </summary>
+        public void SetCompact(bool on)
+        {
+            if (_compact == on || _fieldLayout == null) return;
+            _compact = on;
+            _fieldLayout.flexibleHeight = on ? 0f : 1f;
+            _fieldLayout.preferredHeight = on ? _fieldLayout.minHeight : 120f;
+            _caveat.SetActive(!on);   // the RIA's caveat steps aside too: it sets the footer's height in a narrow column
+            // the rows sit at the bottom of the scroll view, so the draft lies right on top of the footer (seal)
+            _rows.childAlignment = on ? TextAnchor.LowerLeft : TextAnchor.UpperLeft;
+        }
+
+        /// <summary>
+        /// The world point that must clear the keyboard: the lower of the draft field's bottom and the seal's bottom edge (the
+        /// stamp itself, at rest, not its caption). The desk is lifted until this point sits above the keyboard.
+        /// </summary>
+        public Vector3 KeyboardAnchor(System.Func<Vector3, float> screenY)
+        {
+            var corners = new Vector3[4];
+            ((RectTransform)_input.transform).GetWorldCorners(corners);
+            Vector3 lowest = screenY(corners[0]) < screenY(corners[1]) ? corners[0] : corners[1];
+            // the seal column: the stamp (SealSize) at its top, the caption below it
+            _sealColumn.GetWorldCorners(corners);
+            Vector3 top = (corners[1] + corners[2]) * 0.5f, bottom = (corners[0] + corners[3]) * 0.5f;
+            float height = _sealColumn.rect.height;
+            Vector3 seal = height > 1f ? Vector3.Lerp(top, bottom, Mathf.Clamp01(DeskConstants.SealSize / height)) : bottom;
+            return screenY(seal) < screenY(lowest) ? seal : lowest;
+        }
+
+        /// <summary>The draft field's highest corner (world): it must stay on screen when the desk is lifted.</summary>
+        public Vector3 DraftTop(System.Func<Vector3, float> screenY)
+        {
+            var corners = new Vector3[4];
+            ((RectTransform)_input.transform).GetWorldCorners(corners);
+            Vector3 top = corners[0];
+            foreach (Vector3 c in corners)
+            {
+                if (screenY(c) > screenY(top)) top = c;
+            }
+            return top;
+        }
+
         public void Tick()
         {
             if (_input != null && _input.isFocused && _input.caretPosition != _previewedCaret) Refresh();
