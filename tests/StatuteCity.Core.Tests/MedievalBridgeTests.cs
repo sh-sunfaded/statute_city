@@ -110,6 +110,22 @@ namespace StatuteCity.Core.Tests
         }
 
         [Fact]
+        public async Task Restore_HugeStateVersionOutsideIntRange_IsRejectedWithoutMutation()
+        {
+            using var h = new Harness();
+            var reset = await h.Client.Reset(5);
+            Assert.True(reset.Ok);
+            string before = (await h.Client.State()).Body.Get("stateHash").StringValue;
+            string stateField = MedievalStateSerializer.ToCanonicalJson(h.Server.Session.State);
+            // Use the exact object form of the current valid state so only the outer version guard can reject it.
+            string raw = "{\"rulesetId\":\"medieval-city-v1\",\"stateVersion\":4294967298,\"state\":" + stateField + "}";
+            var r = await h.Client.Send(System.Net.Http.HttpMethod.Post, "/restore", raw);
+            Assert.Equal(400, r.Status);
+            Assert.Equal("state_version_mismatch", r.ErrorCode);
+            Assert.Equal(before, (await h.Client.State()).Body.Get("stateHash").StringValue);
+        }
+
+        [Fact]
         public async Task StateAndLogs_ExcludeHiddenInternalValues()
         {
             using var h = new Harness();

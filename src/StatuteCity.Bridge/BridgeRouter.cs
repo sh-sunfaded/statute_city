@@ -224,7 +224,7 @@ namespace StatuteCity.Bridge
             else
             {
                 JsonValue ver = root.Get("stateVersion");
-                if (ver == null || ver.Kind != JsonKind.Integer || (int)ver.IntValue != expectedVersion) code = "state_version_mismatch";
+                if (ver == null || ver.Kind != JsonKind.Integer || ver.IntValue != (long)expectedVersion) code = "state_version_mismatch";
                 else
                 {
                     JsonValue st = root.Get("state");

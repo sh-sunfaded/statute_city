@@ -361,6 +361,21 @@ namespace StatuteCity.Core.Tests
         }
 
         [Fact]
+        public async Task Restore_HugeLegacyStateVersionOutsideIntRange_IsRejectedWithoutMutation()
+        {
+            using var h = new Harness();
+            var r0 = await h.Client.Law(new[] { "警察" });
+            Assert.True(r0.Ok, r0.ToString());
+            string before = (await h.Client.State()).Body.Get("stateHash").StringValue;
+            string stateField = StateSerializer.ToCanonicalJson(h.Server.Session.State);
+            string raw = "{\"rulesetId\":\"legacy-3zone-v1\",\"stateVersion\":4294967297,\"state\":" + stateField + "}";
+            var r = await h.Client.Send(HttpMethod.Post, "/restore", raw);
+            Assert.Equal(400, r.Status);
+            Assert.Equal("state_version_mismatch", r.ErrorCode);
+            Assert.Equal(before, (await h.Client.State()).Body.Get("stateHash").StringValue);
+        }
+
+        [Fact]
         public void BridgeSourcesHaveNoUnityDependency()
         {
             foreach (string f in Directory.GetFiles(Path.Combine(RepoRoot, "src", "StatuteCity.Bridge"), "*.cs"))
