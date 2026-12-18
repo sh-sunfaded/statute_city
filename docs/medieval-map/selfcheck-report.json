@@ -1,0 +1,42 @@
+{
+  "unityVersion": "6000.3.28f1",
+  "graphicsDevice": "AMD Radeon 860M Graphics (radeonsi, krackan1, ACO, DRM 3.64, 7.3.4)",
+  "graphicsDeviceType": "OpenGLCore",
+  "windowWidth": 640,
+  "windowHeight": 480,
+  "checks": [
+    { "name": "Layout_Has384UniqueStableParcels", "passed": true, "detail": "ok" },
+    { "name": "PublicSnapshot_ExcludesHiddenInformation", "passed": true, "detail": "ok" },
+    { "name": "PublicSnapshot_HiddenChangesDoNotChangeOutput", "passed": true, "detail": "ok" },
+    { "name": "MeshBuilder_CombinesByDistrictAndMaterial", "passed": true, "detail": "ok" },
+    { "name": "InitialAndMaximumMaps_ReportObjectCounts", "passed": true, "detail": "ok" },
+    { "name": "CityScreenshot_ContainsApprovedBuildingTypes", "passed": true, "detail": "ok" },
+    { "name": "Camera_ClampsPanZoomAndRotation", "passed": true, "detail": "ok" },
+    { "name": "DistrictSelection_DoesNotChangeStateHash", "passed": true, "detail": "ok" },
+    { "name": "CityAndDistrictScreenshots_AreDistinct", "passed": true, "detail": "ok" },
+    { "name": "Layers_ShowOnlySelectedInformation", "passed": true, "detail": "ok" },
+    { "name": "RiskLayer_ExcludesUninspectedValues", "passed": true, "detail": "ok" },
+    { "name": "HiddenDeteriorationAndFutureDisasters_AreNotVisible", "passed": true, "detail": "ok" },
+    { "name": "Metrics_ReportInitialAndMaximumScene", "passed": true, "detail": "ok" },
+    { "name": "PcScene_Meets60FpsTarget", "passed": true, "detail": "ok" },
+    { "name": "Strings_HaveMatchingJaAndEnKeys", "passed": true, "detail": "ok" },
+    { "name": "Labels_FitAtAllApprovedTextScales", "passed": true, "detail": "ok" },
+    { "name": "LegacyMap_RemainsUnchanged", "passed": true, "detail": "ok" }
+  ],
+  "details": [
+    { "key": "b2.initial", "value": "gameObjects=90;renderers=20;activeRenderers=12;buildings=240;buildingGameObjects=0;vertices=32920;triangles=15934;nearTriangles=10220;farTriangles=4016" },
+    { "key": "b2.maximum", "value": "gameObjects=90;renderers=20;activeRenderers=12;buildings=384;buildingGameObjects=0;vertices=50626;triangles=24492;nearTriangles=16186;farTriangles=6320" },
+    { "key": "b2.screenshot", "value": "/home/user/RiderProjects/statute_city/out/medieval-map/city_initial_ja.png;bytes=348610;coloursSampled=2756" },
+    { "key": "b3.camera", "value": "city=-203..203 yaw=-35..35 pitch=45..90 ortho=48..180" },
+    { "key": "b3.stateHash", "value": "e97e18d0ac23dd47bbda93b5ba7f220371a7549111743a08da2929b86bfefb6f" },
+    { "key": "b3.screenshots", "value": "/home/user/RiderProjects/statute_city/out/medieval-map/city_ja.png;/home/user/RiderProjects/statute_city/out/medieval-map/district_market_ja.png;diffPixels=607677" },
+    { "key": "b4.layers", "value": "normal=0" },
+    { "key": "b4.riskScreenshot", "value": "/home/user/RiderProjects/statute_city/out/medieval-map/risk_inspected_ja.png" },
+    { "key": "b5.initial", "value": "objects=90;activeRenderers=12;avgMs=0.298;p95Ms=1.313;fps=3355.7" },
+    { "key": "b5.maximum", "value": "objects=90;activeRenderers=12;avgMs=0.297;p95Ms=1.331;fps=3370.1" },
+    { "key": "b5.pcTarget", "value": "initialFps=4210.6;maximumFps=4044.1;mode=Editor;backend=OpenGLCore;target=60fps;releaseMeasured=false;mobileMeasured=false" },
+    { "key": "b6.strings", "value": "enKeys=171;jaKeys=171;legacyKeys=147" },
+    { "key": "b6.labels", "value": "checkedCombos=270;screenshots=60;saved=/home/user/RiderProjects/statute_city/out/medieval-map" },
+    { "key": "b6.legacy", "value": "legacy files and default locale unchanged" }
+  ]
+}
