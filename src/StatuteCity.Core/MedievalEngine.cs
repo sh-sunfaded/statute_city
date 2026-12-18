@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace StatuteCity.Core
 {
@@ -66,14 +67,46 @@ namespace StatuteCity.Core
             MedievalDevelopmentSimulation.ApplyDistrictRules(state, _data.Balance, report);
 
             // Step 4: road and water policy plus network recomputation.
-            ApplyNetworkPolicy(state, _data.Balance);
+            ApplyNetworkPolicy(state, _data.Balance, turn, report);
             MedievalRoadNetwork.Recompute(state, _data.Balance);
             MedievalWaterNetwork.Recompute(state, _data.Balance);
 
             // Step 5: land value, population, demand, new construction and use conversion.
             MedievalDevelopmentSimulation.ApplyDevelopment(state, _data.Balance, turn, report);
 
-            // Steps 6..8 are added in task A8.
+            // Step 6: aging, inspection, repair, fire and flood.
+            MedievalDisasterSimulation.ApplyAgingAndRepair(state, _data.Balance, turn, report);
+            MedievalDisasterSimulation.ApplyDisasters(state, _data.Balance, turn, report);
+
+            // Step 7: loophole events and causal records.
+            ApplyLoopholes(state, _data.Balance, turn, report);
+
+            // Step 8: end-of-run judgement and ending selection.
+            if (_data.Endings != null)
+            {
+                bool thresholdHit = false;
+                for (int a = 0; a < MedievalConstants.AxisCount; a++)
+                {
+                    if (FixedPoint.Abs(state.W[a]) >= _data.Balance.EndThreshold) thresholdHit = true;
+                }
+                if (thresholdHit || turn >= _data.Balance.TurnLimit)
+                {
+                    state.RunEnded = true;
+                    int ending = MedievalEndingJudge.Judge(state, _data.Endings);
+                    state.EndingId = ending;
+                    MedievalDevelopmentSimulation.AddCausal(state, report, new MedievalCausalRecord
+                    {
+                        Turn = turn,
+                        Kind = "ending",
+                        Cause = thresholdHit ? "endThreshold" : "turnLimit",
+                        Outcome = "ending:" + ending.ToString(CultureInfo.InvariantCulture),
+                        Axis = MedievalConstants.NoAxis,
+                        Value = ending,
+                    });
+                }
+            }
+            report.RunEnded = state.RunEnded;
+            report.EndingId = state.EndingId;
             if (!state.RunEnded) state.Turn = turn + 1;
             return Result<MedievalTurnReport>.Ok(report);
         }
@@ -99,7 +132,7 @@ namespace StatuteCity.Core
             }
         }
 
-        private static void ApplyNetworkPolicy(MedievalState state, MedievalBalance bal)
+        private static void ApplyNetworkPolicy(MedievalState state, MedievalBalance bal, int turn, MedievalTurnReport report)
         {
             int road = state.W[4];
             if (road <= -bal.BridgeCollapseThreshold)
@@ -110,6 +143,7 @@ namespace StatuteCity.Core
                     if (sorted[i].IsBridge && sorted[i].BridgeIntact)
                     {
                         sorted[i].BridgeIntact = false;
+                        AddNetworkCausal(state, report, turn, 4, road, "collapsed", sorted[i].Id);
                         break;
                     }
                 }
@@ -122,6 +156,7 @@ namespace StatuteCity.Core
                     if (!sorted[i].Blocked && (!sorted[i].IsBridge || sorted[i].BridgeIntact))
                     {
                         sorted[i].Blocked = true;
+                        AddNetworkCausal(state, report, turn, 4, road, "blocked", sorted[i].Id);
                         break;
                     }
                 }
@@ -135,6 +170,7 @@ namespace StatuteCity.Core
                     if (sorted[i].Blocked)
                     {
                         sorted[i].Blocked = false;
+                        AddNetworkCausal(state, report, turn, 4, road, "unblocked", sorted[i].Id);
                         done = true;
                         break;
                     }
@@ -146,6 +182,7 @@ namespace StatuteCity.Core
                         if (sorted[i].IsBridge && !sorted[i].BridgeIntact)
                         {
                             sorted[i].BridgeIntact = true;
+                            AddNetworkCausal(state, report, turn, 4, road, "restoredBridge", sorted[i].Id);
                             break;
                         }
                     }
@@ -161,6 +198,7 @@ namespace StatuteCity.Core
                     if (wells[i].Supply > 0)
                     {
                         MedievalWaterNetwork.DepleteWell(wells[i], bal.WellDepletionPerTurn);
+                        AddNetworkCausal(state, report, turn, 6, water, "depleted", wells[i].Id);
                         break;
                     }
                 }
@@ -173,6 +211,7 @@ namespace StatuteCity.Core
                     {
                         wells[i].Supply = FixedPoint.Clamp(wells[i].Supply + bal.WellRestorePerTurn, 0, bal.WaterQualityMax);
                         wells[i].WaterAmount = wells[i].Supply;
+                        AddNetworkCausal(state, report, turn, 6, water, "restoredWell", wells[i].Id);
                         break;
                     }
                 }
@@ -187,6 +226,7 @@ namespace StatuteCity.Core
                     if (channels[i].PollutionSource < bal.WaterQualityMax)
                     {
                         MedievalWaterNetwork.Pollute(channels[i], bal.PollutionPerTurn, bal.WaterQualityMax);
+                        AddNetworkCausal(state, report, turn, 7, pollution, "polluted", channels[i].Id);
                         break;
                     }
                 }
@@ -198,10 +238,95 @@ namespace StatuteCity.Core
                     if (channels[i].PollutionSource > 0)
                     {
                         MedievalWaterNetwork.Clean(channels[i], bal.PollutionCleanupPerTurn);
+                        AddNetworkCausal(state, report, turn, 7, pollution, "cleaned", channels[i].Id);
                         break;
                     }
                 }
             }
+        }
+
+        private static void AddNetworkCausal(
+            MedievalState state,
+            MedievalTurnReport report,
+            int turn,
+            int axis,
+            int weight,
+            string action,
+            string targetId)
+        {
+            Statute source = null;
+            for (int i = state.Statutes.Count - 1; i >= 0; i--)
+            {
+                Statute s = state.Statutes[i];
+                if (s.IsValid && s.Axis == axis)
+                {
+                    source = s;
+                    break;
+                }
+            }
+            string cause = "axis" + axis.ToString(CultureInfo.InvariantCulture) + "=" + weight.ToString(CultureInfo.InvariantCulture);
+            if (source != null)
+            {
+                cause = "statute=" + source.Id + ";keyword=" + (source.Keyword ?? "") + ";" + cause;
+            }
+            MedievalDevelopmentSimulation.AddCausal(state, report, new MedievalCausalRecord
+            {
+                Turn = turn,
+                Kind = "network",
+                Cause = cause,
+                Outcome = action + ":" + targetId,
+                Axis = axis,
+                Value = weight,
+            });
+        }
+
+        private static void ApplyLoopholes(MedievalState state, MedievalBalance bal, int turn, MedievalTurnReport report)
+        {
+            int valid = state.ValidStatuteCount();
+            while (valid > bal.LawLimit + (long)bal.LawRearm * state.LoopholeCount)
+            {
+                int excess = valid - bal.LawLimit;
+                int rep = RepresentativeAxis(state.W);
+                int penalty = (int)FixedPoint.Clamp((long)excess * bal.LoopholePenaltyPerExcess, 0, bal.LoopholePenaltyMax);
+                for (int i = 0; i < state.Districts.Count; i++)
+                {
+                    MedievalDistrict d = state.Districts[i];
+                    long landCut = (long)d.LandValue * penalty / MedievalConstants.Scale;
+                    d.LandValue = (int)FixedPoint.Clamp((long)d.LandValue - landCut, bal.LandValueMin, bal.LandValueMax);
+                    long popCut = (long)d.Population * penalty / MedievalConstants.Scale;
+                    d.Population = (int)FixedPoint.Clamp((long)d.Population - popCut, bal.PopulationMin, bal.PopulationMax);
+                }
+                state.LoopholeCount++;
+                report.Loopholes.Add(new MedievalLoopholeEvent
+                {
+                    Ordinal = state.LoopholeCount,
+                    ValidCount = valid,
+                    Excess = excess,
+                    RepresentativeAxis = rep,
+                    PenaltyRate = penalty,
+                });
+                MedievalDevelopmentSimulation.AddCausal(state, report, new MedievalCausalRecord
+                {
+                    Turn = turn,
+                    Kind = "loophole",
+                    Cause = "valid=" + valid.ToString(CultureInfo.InvariantCulture)
+                        + ";limit=" + bal.LawLimit.ToString(CultureInfo.InvariantCulture),
+                    Outcome = "penalty=" + penalty.ToString(CultureInfo.InvariantCulture)
+                        + ";axis=" + rep.ToString(CultureInfo.InvariantCulture),
+                    Axis = rep,
+                    Value = penalty,
+                });
+            }
+        }
+
+        private static int RepresentativeAxis(int[] w)
+        {
+            int best = 0;
+            for (int a = 1; a < w.Length; a++)
+            {
+                if (FixedPoint.Abs(w[a]) > FixedPoint.Abs(w[best])) best = a;
+            }
+            return best;
         }
 
         private static List<MedievalRoadEdge> SortedRoads(List<MedievalRoadEdge> roads)

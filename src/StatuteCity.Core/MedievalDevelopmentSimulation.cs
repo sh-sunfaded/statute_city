@@ -176,6 +176,17 @@ namespace StatuteCity.Core
                 parcel.BuildingId = id;
                 state.Treasury -= bal.BuildingCost;
                 report.ConstructedBuildingIds.Add(id);
+                AddCausal(state, report, new MedievalCausalRecord
+                {
+                    Turn = turn,
+                    Kind = "development",
+                    Cause = "district=" + district.Id
+                        + ";landValue=" + district.LandValue.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + ";demand=" + district.ConstructionDemand.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    Outcome = "constructed:" + id,
+                    Axis = district.Axis,
+                    Value = district.ConstructionDemand,
+                });
                 built++;
             }
             if (built > 0) state.Buildings.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
@@ -224,6 +235,7 @@ namespace StatuteCity.Core
                 MedievalBuildingTemplate t = choices[pick];
                 string newId = MedievalCityGenerator.BuildingId(d.Id, parcel.Col, parcel.Row, t.Type);
                 if (string.Equals(newId, b.Id, System.StringComparison.Ordinal)) continue;
+                string oldId = b.Id;
                 b.Id = newId;
                 b.Type = t.Type;
                 b.Material = t.Material;
@@ -235,6 +247,18 @@ namespace StatuteCity.Core
                 b.RepairCount = 0;
                 parcel.BuildingId = newId;
                 report.ConvertedBuildingIds.Add(newId);
+                AddCausal(state, report, new MedievalCausalRecord
+                {
+                    Turn = turn,
+                    Kind = "development",
+                    Cause = "district=" + d.Id
+                        + ";old=" + oldId
+                        + ";landValue=" + d.LandValue.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + ";demand=" + d.ConstructionDemand.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    Outcome = "converted:" + newId,
+                    Axis = d.Axis,
+                    Value = d.ConstructionDemand,
+                });
                 converted++;
                 changed = true;
             }
@@ -341,6 +365,13 @@ namespace StatuteCity.Core
                 if (string.Equals(state.Buildings[i].DistrictId, districtId, System.StringComparison.Ordinal)) count++;
             }
             return count;
+        }
+
+        internal static void AddCausal(MedievalState state, MedievalTurnReport report, MedievalCausalRecord record)
+        {
+            if (state == null || record == null) return;
+            state.Causality.Add(record);
+            if (report != null) report.Causes.Add(record.Clone());
         }
 
         /// <summary>Stable FNV-1a hash of a string, independent of runtime hash codes.</summary>

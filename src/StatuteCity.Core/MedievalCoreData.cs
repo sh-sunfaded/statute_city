@@ -134,6 +134,7 @@ namespace StatuteCity.Core
         public MedievalBalance Balance;
         public MedievalDistrictConfig[] DistrictConfigs = new MedievalDistrictConfig[0];
         public MedievalKeyword[] Keywords = new MedievalKeyword[0];
+        public MedievalEndingTable Endings;
 
         public static readonly string[] ApprovedNames = { "城下", "市場", "職人町", "住宅町", "河岸", "寺町", "農地", "外町" };
         public static readonly string[] ApprovedIds = { "castle", "market", "artisan", "residential", "riverside", "temple", "farm", "outer" };
@@ -156,6 +157,115 @@ namespace StatuteCity.Core
             var k = ParseKeywords(keywordsJson);
             if (!k.IsOk) return Result<MedievalCoreData>.Fail(k.Error);
             return Result<MedievalCoreData>.Ok(new MedievalCoreData { Balance = b.Value, DistrictConfigs = d.Value, Keywords = k.Value });
+        }
+
+        public static Result<MedievalCoreData> FromJson(string balanceJson, string districtsJson, string keywordsJson, string endingsJson)
+        {
+            var b = ParseBalance(balanceJson);
+            if (!b.IsOk) return Result<MedievalCoreData>.Fail(b.Error);
+            var d = ParseDistricts(districtsJson);
+            if (!d.IsOk) return Result<MedievalCoreData>.Fail(d.Error);
+            var k = ParseKeywords(keywordsJson);
+            if (!k.IsOk) return Result<MedievalCoreData>.Fail(k.Error);
+            var e = ParseEndings(endingsJson, b.Value);
+            if (!e.IsOk) return Result<MedievalCoreData>.Fail(e.Error);
+            return Result<MedievalCoreData>.Ok(new MedievalCoreData
+            {
+                Balance = b.Value,
+                DistrictConfigs = d.Value,
+                Keywords = k.Value,
+                Endings = e.Value,
+            });
+        }
+
+        public static Result<MedievalEndingTable> ParseEndings(string json, MedievalBalance balance)
+        {
+            if (balance == null) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, "medieval-endings.json: balance is null");
+            var p = JsonParser.Parse(json);
+            if (!p.IsOk) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, "medieval-endings.json: " + p.Error.Message);
+            var r = new Reader("medieval-endings.json");
+            JsonValue refs = r.Arr(p.Value, "references");
+            if (r.Error != null) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, r.Error);
+            if (refs.Items.Count == 0) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, "medieval-endings.json: references is empty");
+            var refList = new List<MedievalEndingReference>();
+            for (int i = 0; i < refs.Items.Count; i++)
+            {
+                JsonValue o = refs.Items[i];
+                var e = new MedievalEndingReference
+                {
+                    Id = r.Int(o, "id", 0, int.MaxValue),
+                    Name = r.Str(o, "name"),
+                };
+                JsonValue pt = r.Arr(o, "point");
+                if (r.Error != null) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, r.Error);
+                if (pt.Items.Count != MedievalConstants.AxisCount)
+                    return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, "medieval-endings.json: point must have 16 coordinates");
+                e.Point = new int[MedievalConstants.AxisCount];
+                for (int a = 0; a < MedievalConstants.AxisCount; a++)
+                {
+                    JsonValue v = pt.Items[a];
+                    if (v.Kind != JsonKind.Integer || v.IntValue < MedievalConstants.WeightMin || v.IntValue > MedievalConstants.WeightMax)
+                        return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, "medieval-endings.json: point of id " + e.Id + " is out of range");
+                    e.Point[a] = (int)v.IntValue;
+                }
+                refList.Add(e);
+            }
+
+            JsonValue hidden = r.Arr(p.Value, "hidden");
+            if (r.Error != null) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, r.Error);
+            var hidList = new List<MedievalHiddenEnding>();
+            for (int i = 0; i < hidden.Items.Count; i++)
+            {
+                JsonValue o = hidden.Items[i];
+                var h = new MedievalHiddenEnding
+                {
+                    Id = r.Int(o, "id", 0, int.MaxValue),
+                    Name = r.Str(o, "name"),
+                };
+                JsonValue all = r.Arr(o, "all");
+                if (r.Error != null) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, r.Error);
+                if (all.Items.Count == 0)
+                    return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, "medieval-endings.json: hidden ending " + h.Id + " has no conditions");
+                h.All = new MedievalEndingCondition[all.Items.Count];
+                for (int c = 0; c < all.Items.Count; c++)
+                {
+                    JsonValue co = all.Items[c];
+                    var cond = new MedievalEndingCondition
+                    {
+                        Metric = r.Str(co, "metric"),
+                        Op = r.Str(co, "op"),
+                        Value = r.Long(co, "value", long.MinValue + 1, long.MaxValue),
+                        Axis = -1,
+                    };
+                    if (r.Error != null) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, r.Error);
+                    if (!MedievalEndingMetrics.IsKnown(cond.Metric))
+                        return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, "medieval-endings.json: unknown metric '" + cond.Metric + "'");
+                    if (!string.Equals(cond.Op, ">=", StringComparison.Ordinal) && !string.Equals(cond.Op, "<=", StringComparison.Ordinal))
+                        return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, "medieval-endings.json: op must be '>=' or '<='");
+                    if (string.Equals(cond.Metric, MedievalEndingMetrics.W, StringComparison.Ordinal))
+                    {
+                        cond.Axis = r.Int(co, "axis", 0, MedievalConstants.AxisCount - 1);
+                        if (r.Error != null) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, r.Error);
+                        long absValue = cond.Value < 0 ? -cond.Value : cond.Value;
+                        if (absValue >= balance.EndThreshold)
+                            return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, "medieval-endings.json: hidden ending " + h.Id + " has a weight threshold >= endThreshold");
+                    }
+                    h.All[c] = cond;
+                }
+                hidList.Add(h);
+            }
+
+            var ids = new List<int>();
+            for (int i = 0; i < refList.Count; i++) ids.Add(refList[i].Id);
+            for (int i = 0; i < hidList.Count; i++) ids.Add(hidList[i].Id);
+            ids.Sort();
+            for (int i = 1; i < ids.Count; i++)
+            {
+                if (ids[i - 1] == ids[i]) return Result<MedievalEndingTable>.Fail(ErrorCodes.InvalidData, "medieval-endings.json: duplicate id " + ids[i]);
+            }
+            refList.Sort((a, b) => a.Id.CompareTo(b.Id));
+            hidList.Sort((a, b) => a.Id.CompareTo(b.Id));
+            return Result<MedievalEndingTable>.Ok(new MedievalEndingTable { References = refList.ToArray(), Hidden = hidList.ToArray() });
         }
 
         public static Result<MedievalKeyword[]> ParseKeywords(string json)
