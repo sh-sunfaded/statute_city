@@ -100,6 +100,17 @@ namespace StatuteCity.EditorTools
             Assert(!BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-stateVersion", "2" }, out _, out _), "missing ruleset must be rejected");
             Assert(!BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-ruleset", "other", "-stateVersion", "2" }, out _, out _), "unknown ruleset must be rejected");
             Assert(!BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-ruleset", "medieval-city-v1", "-stateVersion", "1" }, out _, out _), "wrong version must be rejected");
+            // T2: missing values must never fall back to the legacy default.
+            Assert(!BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-ruleset" }, out _, out _), "trailing -ruleset without a value must be rejected");
+            Assert(!BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-stateVersion" }, out _, out _), "trailing -stateVersion without a value must be rejected");
+            Assert(!BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-ruleset", "medieval-city-v1", "-stateVersion", "2", "-ruleset" }, out _, out _),
+                "valid pair followed by trailing -ruleset must be rejected");
+            Assert(!BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-ruleset", "medieval-city-v1", "-stateVersion", "2", "-stateVersion" }, out _, out _),
+                "valid pair followed by trailing -stateVersion must be rejected");
+            Assert(!BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-ruleset", "-stateVersion", "2" }, out _, out _),
+                "a flag immediately after -ruleset must not be consumed as its value");
+            Assert(!BridgeBootstrap.TryResolveSelection(new[] { "StatuteCity", "-stateVersion", "-ruleset", "medieval-city-v1", "-stateVersion", "2" }, out _, out _),
+                "a flag immediately after -stateVersion must not be consumed as its value");
             string desk = File.ReadAllText(Path.Combine(RepoRoot, "unity", "StatuteCity", "Assets", "StatuteCity", "Scripts", "Ui", "DeskView.cs"), new UTF8Encoding(false));
             Assert(desk.IndexOf("Medieval", StringComparison.Ordinal) < 0, "legacy DeskView was modified for medieval mode");
         }

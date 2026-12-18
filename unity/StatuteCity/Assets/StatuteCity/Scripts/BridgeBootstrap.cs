@@ -40,12 +40,30 @@ namespace StatuteCity.Game
             medieval = false;
             error = null;
             string ruleset = null, version = null;
+            bool sawRuleset = false, sawVersion = false;
             for (int i = 0; args != null && i < args.Length; i++)
             {
-                if (string.Equals(args[i], "-ruleset", StringComparison.Ordinal) && i + 1 < args.Length) ruleset = args[i + 1];
-                if (string.Equals(args[i], "-stateVersion", StringComparison.Ordinal) && i + 1 < args.Length) version = args[i + 1];
+                bool isRuleset = string.Equals(args[i], "-ruleset", StringComparison.Ordinal);
+                bool isVersion = string.Equals(args[i], "-stateVersion", StringComparison.Ordinal);
+                if (!isRuleset && !isVersion) continue;
+                if (i + 1 >= args.Length || string.IsNullOrEmpty(args[i + 1]) || args[i + 1].StartsWith("-", StringComparison.Ordinal))
+                {
+                    error = args[i] + " requires a value";
+                    return false;
+                }
+                if (isRuleset)
+                {
+                    sawRuleset = true;
+                    ruleset = args[i + 1];
+                }
+                else
+                {
+                    sawVersion = true;
+                    version = args[i + 1];
+                }
+                i++;
             }
-            if (ruleset == null && version == null) return true;
+            if (!sawRuleset && !sawVersion) return true;
             if (ruleset == null || version == null)
             {
                 error = "both -ruleset and -stateVersion are required";
