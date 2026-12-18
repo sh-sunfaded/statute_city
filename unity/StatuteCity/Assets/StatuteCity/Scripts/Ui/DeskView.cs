@@ -44,6 +44,9 @@ namespace StatuteCity.Game.Ui
         private float _newsX, _newsW, _rightH;   // the right column in three columns (FitNews)
         private string _shownNarration;
         private GameObject _skipCatcher;
+        private TextMeshProUGUI _title;
+        private RectTransform _header;
+        private float _fakeKeyboardPx;   // -deskKeyboard PX: batch screenshots of the lifted desk (a keyboard this tall is "up")
         private bool _forceSkipHint;
         private GameObject _modalBlocker;
         private RectTransform _toast;
@@ -156,6 +159,21 @@ namespace StatuteCity.Game.Ui
             string sc = Arg("-deskScale");
             if (sc != null) float.TryParse(sc, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out scale);
             UiMetrics.UseVirtualScreen(w, h, scale);
+            // -deskSafeArea x,y,w,h (pixels, origin bottom left): the phone's safe area, e.g. 105,0,2295,1080 for the
+            // edge 40 neo in landscape; -deskKeyboard PX: a keyboard of that height is up for the draft (lift screenshots)
+            string safe = Arg("-deskSafeArea");
+            if (safe != null)
+            {
+                string[] parts = safe.Split(',');
+                var v = new float[4];
+                bool ok = parts.Length == 4;
+                for (int i = 0; ok && i < 4; i++)
+                {
+                    ok = float.TryParse(parts[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v[i]);
+                }
+                if (ok) UiMetrics.UseVirtualSafeArea(new Rect(v[0], v[1], v[2], v[3]));
+            }
+            _fakeKeyboardPx = IntArg("-deskKeyboard", 0);
             _virtualTarget = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { name = "VirtualScreen", antiAliasing = 4 };
             _stage.DeskCamera.targetTexture = _virtualTarget;
             _stage.HudCamera.targetTexture = _virtualTarget;
@@ -180,6 +198,7 @@ namespace StatuteCity.Game.Ui
         private void BuildHeader()
         {
             var header = UiFactory.Rect("Header", _safe);
+            _header = header;
             header.anchorMin = new Vector2(0f, 1f);
             header.anchorMax = new Vector2(1f, 1f);
             header.pivot = new Vector2(0.5f, 1f);
@@ -187,6 +206,7 @@ namespace StatuteCity.Game.Ui
             header.anchoredPosition = Vector2.zero;
 
             var title = UiFactory.Text("Title", header, UiFonts.SerifBold, UiTheme.TitleSize, UiTheme.Paper, TextAlignmentOptions.MidlineLeft, 0.2f);
+            _title = title;
             UiFactory.Stretch(title.rectTransform, DeskConstants.PadX, 0f, 0f, 0f);
             title.textWrappingMode = TextWrappingModes.NoWrap;
             title.text = "Statute City";
@@ -276,7 +296,10 @@ namespace StatuteCity.Game.Ui
             _documents.Tick();
             Redraw();
             UpdateToast();
-            _skipCatcher.SetActive(_forceSkipHint || (Tweens.AnySkippable && _session.State.Turn >= UiSettings.RepeatSkipFromTurn));
+            bool skippable = _forceSkipHint || (Tweens.AnySkippable && _session.State.Turn >= UiSettings.RepeatSkipFromTurn);
+            _skipCatcher.SetActive(skippable);
+            _title.enabled = !skippable;   // the skip hint stands in the title's place meanwhile
+            LiftOverKeyboard();
             _modalBlocker.SetActive(_slm != null && _slm.SettingsOpen);
             GuardPerformance();
         }
@@ -326,10 +349,18 @@ namespace StatuteCity.Game.Ui
             _safe.anchorMax = new Vector2(safePx.xMax / sw, safePx.yMax / sh);
             _safe.offsetMin = _safe.offsetMax = Vector2.zero;
             float w = safePx.width / scale;
+            // The automatic choice goes by the screen's width in dp (UI spec §2: "under 1280 two columns, under 900 one"; the
+            // edge 40 neo's 960 dp is two columns). The safe area is not counted: on that phone the camera cutout takes 105 px
+            // (42 dp) on one side, leaving 918 dp, only just above 900, and a navigation bar on the side (button navigation)
+            // would tip it into one column. The papers themselves are still laid out inside the safe area.
+            float screenDp = sw / scale;
 
             DeskLayoutMode mode = UiSettings.Layout;
             int columns = mode == DeskLayoutMode.ThreeColumns ? 3 : mode == DeskLayoutMode.TwoColumns ? 2 : mode == DeskLayoutMode.OneColumn ? 1 :
-                w >= DeskConstants.ThreeColumnMin ? 3 : w >= DeskConstants.TwoColumnMin ? 2 : 1;
+                screenDp >= DeskConstants.ThreeColumnMin ? 3 : screenDp >= DeskConstants.TwoColumnMin ? 2 : 1;
+            Debug.Log(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "[StatuteCity] desk layout: screen {0}x{1}px, safe area {2}, {3:0.##} px/dp, screen {4:0} dp, safe {5:0} dp, {6} column(s) ({7})",
+                sw, sh, safePx, scale, screenDp, w, columns, mode));
             // forced three columns on a narrow screen: lay out at 1280 and shrink the whole desk (smaller text)
             float shrink = columns == 3 && w < DeskConstants.ThreeColumnMin && mode == DeskLayoutMode.ThreeColumns ? w / DeskConstants.ThreeColumnMin : 1f;
             _columns = columns;
@@ -506,11 +537,12 @@ namespace StatuteCity.Game.Ui
             b.transition = UnityEngine.UI.Selectable.Transition.None;
             b.onClick.AddListener(Tweens.CompleteSkippable);
             var label = UiFactory.Image("HintBack", img.transform, new Color(0.10f, 0.07f, 0.04f, 0.72f), PaperArt.Rounded, true);
-            // in the middle of the header strip, between the title and the HUD: inside the safe area and clear of the papers
-            // (at the bottom it covered the map's legend while the stamp played, PC play check F8)
-            label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            label.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            label.rectTransform.anchoredPosition = new Vector2(0f, -DeskConstants.HeaderHeight / 2f);
+            // in the header strip, in the title's place (the title hides meanwhile): inside the safe area, clear of the papers
+            // (at the bottom it covered the map's legend, PC play check F8) and of the HUD, which never reaches the first 240
+            // units (in the middle of the header it ran into the HUD on the phone's 824 dp and at text 1.3)
+            label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0f, 1f);
+            label.rectTransform.pivot = new Vector2(0f, 0.5f);
+            label.rectTransform.anchoredPosition = new Vector2(DeskConstants.PadX, -DeskConstants.HeaderHeight / 2f);
             var fit = label.gameObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
             fit.padding = new RectOffset(14, 14, 5, 6);
             fit.childControlWidth = fit.childControlHeight = true;
@@ -521,6 +553,43 @@ namespace StatuteCity.Game.Ui
             hint.text = "タップで演出を省略";
             _skipCatcher = img.gameObject;
             _skipCatcher.SetActive(false);
+        }
+
+        /// <summary>
+        /// Device check finding 6: the phone's keyboard covered the draft and the seal. While the draft has the focus and the
+        /// keyboard is up, the desk is lifted until the lower of the two (the seal and its caption) clears the keyboard by a
+        /// margin; it comes down when the keyboard goes. The header and the HUD stay where they are (their own camera).
+        /// </summary>
+        private void LiftOverKeyboard()
+        {
+            float keyboard = 0f;
+            if (_fakeKeyboardPx > 0f)
+            {
+                keyboard = _fakeKeyboardPx;
+            }
+            else if (TouchScreenKeyboard.isSupported && TouchScreenKeyboard.visible && _documents.InputFocused)
+            {
+                keyboard = TouchScreenKeyboard.area.height;
+                if (keyboard <= 0f) keyboard = Screen.height * 0.5f;   // a keyboard that does not report its size: assume half
+            }
+            if (keyboard <= 0f || !_documents.Paper.Root.gameObject.activeInHierarchy)
+            {
+                _stage.Lift(0f, Vector3.zero);
+                _header.gameObject.SetActive(true);
+                _documents.SetCompact(false);
+                return;
+            }
+            _documents.SetCompact(true);
+            // The papers may rise into the header strip: the header (title, HUD) steps aside while the keyboard is up, so the
+            // draft is not drawn under it. The draft's top stays on screen; if the screen above the keyboard cannot hold both
+            // the draft and the seal, the draft wins (the caret is there; the seal comes back when the keyboard goes).
+            float scale = UiMetrics.Scale;
+            Vector3 anchor = _documents.KeyboardAnchor(_stage.BaseScreenY);
+            float need = keyboard + 8f * scale - _stage.BaseScreenY(anchor);
+            float room = UiMetrics.SafeAreaPx.yMax - 6f * scale - _stage.BaseScreenY(_documents.DraftTop(_stage.BaseScreenY));
+            float lift = Mathf.Clamp(need, 0f, Mathf.Max(0f, Mathf.Min(keyboard, room)));
+            _stage.Lift(lift, anchor);
+            _header.gameObject.SetActive(lift <= 0f);
         }
 
         /// <summary>Below 45 fps for 3 s (one-second samples): shadows and the wood texture off (UI spec §6). Not in batch runs.</summary>

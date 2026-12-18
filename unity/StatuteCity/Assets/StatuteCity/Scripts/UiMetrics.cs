@@ -16,6 +16,7 @@ namespace StatuteCity.Game
 
         private static int _virtualWidth, _virtualHeight;
         private static float _virtualScale;
+        private static Rect _virtualSafe;
 
         /// <summary>
         /// Lays the UI out for a fixed screen instead of the real one. Used in -batchmode, where the player has no window
@@ -27,6 +28,19 @@ namespace StatuteCity.Game
             _virtualWidth = Mathf.Max(1, width);
             _virtualHeight = Mathf.Max(1, height);
             _virtualScale = scale;
+            _virtualSafe = new Rect(0f, 0f, _virtualWidth, _virtualHeight);
+        }
+
+        /// <summary>
+        /// A safe area for the virtual screen (pixels, origin at the bottom left), to mimic a phone's notch and system bars in
+        /// batch screenshots (-deskSafeArea x,y,w,h). Clamped to the virtual screen.
+        /// </summary>
+        public static void UseVirtualSafeArea(Rect safe)
+        {
+            if (_virtualWidth <= 0) return;
+            float x0 = Mathf.Clamp(safe.xMin, 0f, _virtualWidth), x1 = Mathf.Clamp(safe.xMax, x0 + 1f, _virtualWidth);
+            float y0 = Mathf.Clamp(safe.yMin, 0f, _virtualHeight), y1 = Mathf.Clamp(safe.yMax, y0 + 1f, _virtualHeight);
+            _virtualSafe = Rect.MinMaxRect(x0, y0, x1, y1);
         }
 
         public static bool HasVirtualScreen
@@ -62,7 +76,7 @@ namespace StatuteCity.Game
         {
             get
             {
-                if (_virtualWidth > 0) return new Rect(0f, 0f, _virtualWidth, _virtualHeight);
+                if (_virtualWidth > 0) return _virtualSafe;
                 Rect r = Screen.safeArea;
                 if (r.width <= 0f || r.height <= 0f) r = new Rect(0f, 0f, Screen.width, Screen.height);
                 return r;
