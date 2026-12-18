@@ -23,6 +23,9 @@ namespace StatuteCity.Game.Ui
         private const string LayoutKey = "ui.layout";
         private const string DofKey = "ui.depth_of_field";
         private const string MuteKey = "ui.mute";
+        private const string LocaleKey = "ui.locale";
+        private const string DeveloperModeKey = "ui.developer_mode";
+        public const string DefaultLocale = "en";
 
         private static bool _loaded;
         private static bool _reduceMotion;
@@ -30,6 +33,8 @@ namespace StatuteCity.Game.Ui
         private static DeskLayoutMode _layout;
         private static bool _dof;
         private static bool _mute;
+        private static string _locale = DefaultLocale;
+        private static bool _developerMode;
         private static Tuning _tuning;
 
         /// <summary>Raised after any setting changes.</summary>
@@ -88,6 +93,44 @@ namespace StatuteCity.Game.Ui
         {
             get { Load(); return _mute; }
             set { Load(); if (_mute == value) return; _mute = value; PlayerPrefs.SetInt(MuteKey, value ? 1 : 0); Save(); }
+        }
+
+        /// <summary>
+        /// UI language: "en" or "ja" (D10, UI spec §14). English unless the player has chosen otherwise: a missing key
+        /// defaults to English (v1.8), a saved choice wins. Changing it takes effect immediately and raises Changed.
+        /// </summary>
+        public static string Locale
+        {
+            get { Load(); return _locale; }
+            set
+            {
+                Load();
+                string v = NormalizeLocale(value);
+                if (_locale == v) return;
+                _locale = v;
+                PlayerPrefs.SetString(LocaleKey, v);
+                Save();
+            }
+        }
+
+        public static bool Japanese
+        {
+            get { return Locale == "ja"; }
+        }
+
+        private static string NormalizeLocale(string value)
+        {
+            return string.Equals(value, "ja", StringComparison.OrdinalIgnoreCase) ? "ja" : DefaultLocale;
+        }
+
+        /// <summary>
+        /// Developer mode (D12, UI spec §15): the sixteen-axis ledger is shown under the header only while this is on.
+        /// Off by default; saved in PlayerPrefs.
+        /// </summary>
+        public static bool DeveloperMode
+        {
+            get { Load(); return _developerMode; }
+            set { Load(); if (_developerMode == value) return; _developerMode = value; PlayerPrefs.SetInt(DeveloperModeKey, value ? 1 : 0); Save(); }
         }
 
         /// <summary>The camera's angle from straight down, in degrees (ui-tuning.json deskPitch).</summary>
@@ -174,17 +217,22 @@ namespace StatuteCity.Game.Ui
             _layout = layout >= 0 && layout <= 3 ? (DeskLayoutMode)layout : DeskLayoutMode.Auto;
             _dof = PlayerPrefs.GetInt(DofKey, DepthOfFieldDefault ? 1 : 0) != 0;
             _mute = PlayerPrefs.GetInt(MuteKey, 0) != 0;
+            _locale = NormalizeLocale(PlayerPrefs.GetString(LocaleKey, DefaultLocale));
+            _developerMode = PlayerPrefs.GetInt(DeveloperModeKey, 0) != 0;
             // Command-line overrides for screenshot checks (not saved): -uiTextScale 0|1|2, -uiLayout 0..3, -uiReduceMotion,
-            // -uiDof 0|1, -uiMute
+            // -uiDof 0|1, -uiMute, -uiLocale ja|en, -uiDeveloperMode
             string[] args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "-uiReduceMotion") _reduceMotion = true;
                 if (args[i] == "-uiMute") _mute = true;
+                if (args[i] == "-uiDeveloperMode") _developerMode = true;
+                if (args[i] == "-uiLocale" && i + 1 < args.Length) _locale = NormalizeLocale(args[i + 1]);
                 if (i + 1 >= args.Length || !int.TryParse(args[i + 1], out int v)) continue;
                 if (args[i] == "-uiTextScale") _textScaleIndex = Mathf.Clamp(v, 0, DeskConstants.TextScales.Length - 1);
                 if (args[i] == "-uiLayout" && v >= 0 && v <= 3) _layout = (DeskLayoutMode)v;
                 if (args[i] == "-uiDof") _dof = v != 0;
+                if (args[i] == "-uiDeveloperMode") _developerMode = v != 0;
             }
         }
 
@@ -214,7 +262,7 @@ namespace StatuteCity.Game.Ui
                 if (args[i] == "-deskFov") _tuning.deskFov = v;
             }
             if (_tuning.repeatSkipFromTurn < 1) _tuning.repeatSkipFromTurn = 1;
-            if (_tuning.statuteCharLimit < 1) _tuning.statuteCharLimit = 200;
+            if (_tuning.statuteCharLimit < 1) _tuning.statuteCharLimit = 50;
             return _tuning;
         }
 
@@ -223,7 +271,7 @@ namespace StatuteCity.Game.Ui
         {
             // Field names match the JSON keys (JsonUtility).
             public int repeatSkipFromTurn = 5;
-            public int statuteCharLimit = 200;
+            public int statuteCharLimit = 50;
             public float deskPitch = 16f;
             public float deskFov = 22f;
             public float parallax = 3f;

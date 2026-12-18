@@ -1,0 +1,1190 @@
+{
+  "locales": [
+    {
+      "code": "en",
+      "entries": [
+        {
+          "key": "app.title",
+          "value": "Statute City"
+        },
+        {
+          "key": "btn.settings",
+          "value": "Settings"
+        },
+        {
+          "key": "hud.turn",
+          "value": "Turn {0}/{1}"
+        },
+        {
+          "key": "hud.loophole",
+          "value": "Loopholes {0}"
+        },
+        {
+          "key": "hud.ending",
+          "value": "Ending: {0}"
+        },
+        {
+          "key": "ending.undecided",
+          "value": "Undecided"
+        },
+        {
+          "key": "ending.1",
+          "value": "Big Government"
+        },
+        {
+          "key": "ending.2",
+          "value": "Free Market"
+        },
+        {
+          "key": "ending.3",
+          "value": "Urban Development"
+        },
+        {
+          "key": "ending.4",
+          "value": "Disaster-Safe State"
+        },
+        {
+          "key": "ending.5",
+          "value": "Welfare State"
+        },
+        {
+          "key": "ending.6",
+          "value": "Environment First"
+        },
+        {
+          "key": "ending.7",
+          "value": "Tourism and Culture"
+        },
+        {
+          "key": "ending.8",
+          "value": "Trade Nation"
+        },
+        {
+          "key": "ending.9",
+          "value": "Housing and Population"
+        },
+        {
+          "key": "ending.10",
+          "value": "Science and Technology"
+        },
+        {
+          "key": "ending.11",
+          "value": "Energy Security"
+        },
+        {
+          "key": "ending.12",
+          "value": "Balanced"
+        },
+        {
+          "key": "ending.101",
+          "value": "Paradise of Law"
+        },
+        {
+          "key": "ending.102",
+          "value": "Fiscal Collapse"
+        },
+        {
+          "key": "ending.103",
+          "value": "Public Safety over Welfare"
+        },
+        {
+          "key": "ending.104",
+          "value": "Over-Regulated Society"
+        },
+        {
+          "key": "tab.documents",
+          "value": "Documents"
+        },
+        {
+          "key": "tab.map",
+          "value": "Map"
+        },
+        {
+          "key": "tab.news",
+          "value": "Newspaper"
+        },
+        {
+          "key": "tab.ledger",
+          "value": "Ledger"
+        },
+        {
+          "key": "skip.hint",
+          "value": "Tap to skip animation"
+        },
+        {
+          "key": "toast.offline",
+          "value": "Advice: offline, using template text"
+        },
+        {
+          "key": "error.preparing",
+          "value": "Preparing"
+        },
+        {
+          "key": "error.run_ended",
+          "value": "The term has ended"
+        },
+        {
+          "key": "error.unknown",
+          "value": "Unknown error"
+        },
+        {
+          "key": "axis.0",
+          "value": "Fiscal"
+        },
+        {
+          "key": "axis.1",
+          "value": "Finance"
+        },
+        {
+          "key": "axis.2",
+          "value": "Land use"
+        },
+        {
+          "key": "axis.3",
+          "value": "Buildings"
+        },
+        {
+          "key": "axis.4",
+          "value": "Transport"
+        },
+        {
+          "key": "axis.5",
+          "value": "Public safety"
+        },
+        {
+          "key": "axis.6",
+          "value": "Welfare"
+        },
+        {
+          "key": "axis.7",
+          "value": "Environment"
+        },
+        {
+          "key": "axis.8",
+          "value": "Housing"
+        },
+        {
+          "key": "axis.9",
+          "value": "Commerce"
+        },
+        {
+          "key": "axis.10",
+          "value": "Culture"
+        },
+        {
+          "key": "axis.11",
+          "value": "Trade"
+        },
+        {
+          "key": "axis.12",
+          "value": "Employment"
+        },
+        {
+          "key": "axis.13",
+          "value": "Social security"
+        },
+        {
+          "key": "axis.14",
+          "value": "Energy"
+        },
+        {
+          "key": "axis.15",
+          "value": "Science"
+        },
+        {
+          "key": "axis.short.2",
+          "value": "Land"
+        },
+        {
+          "key": "axis.short.3",
+          "value": "Bldg"
+        },
+        {
+          "key": "axis.short.4",
+          "value": "Traf"
+        },
+        {
+          "key": "axis.short.7",
+          "value": "Env"
+        },
+        {
+          "key": "axis.short.10",
+          "value": "Cult"
+        },
+        {
+          "key": "axis.short.14",
+          "value": "Ener"
+        },
+        {
+          "key": "axis.short.15",
+          "value": "Sci"
+        },
+        {
+          "key": "axis.none",
+          "value": "None"
+        },
+        {
+          "key": "zone.industrial",
+          "value": "Industrial"
+        },
+        {
+          "key": "zone.commercial",
+          "value": "Commercial"
+        },
+        {
+          "key": "zone.residential",
+          "value": "Residential"
+        },
+        {
+          "key": "strict.strict",
+          "value": "Strict"
+        },
+        {
+          "key": "strict.standard",
+          "value": "Standard"
+        },
+        {
+          "key": "strict.lax",
+          "value": "Lenient"
+        },
+        {
+          "key": "doc.title",
+          "value": "Documents: Drafting statutes"
+        },
+        {
+          "key": "doc.syntax",
+          "value": "One article per line. The leading ・ is added automatically. Tags at the start of a line: [期限:n] [階層:1〜3] [曖昧:0〜1000] [ナッジ] [ナッジ+説明]"
+        },
+        {
+          "key": "doc.placeholder",
+          "value": "Example: Review spending to restore fiscal health"
+        },
+        {
+          "key": "doc.ria.label",
+          "value": "Impact preview (RIA)"
+        },
+        {
+          "key": "doc.ria.caveat",
+          "value": "Note: the preview is discounted for ambiguity and may be unreliable."
+        },
+        {
+          "key": "doc.seal.caption",
+          "value": "Seal and enact"
+        },
+        {
+          "key": "doc.seal.ended",
+          "value": "Term ended"
+        },
+        {
+          "key": "doc.error.empty",
+          "value": "No articles yet. Write one article per line, then seal."
+        },
+        {
+          "key": "doc.error.too_long",
+          "value": "Article {0} is over {1} characters. Please shorten it."
+        },
+        {
+          "key": "doc.error.submit",
+          "value": "Could not enact: {0}"
+        },
+        {
+          "key": "doc.counter",
+          "value": "This article: {0} left{1} · {2} articles"
+        },
+        {
+          "key": "doc.counter.over",
+          "value": " (over)"
+        },
+        {
+          "key": "doc.ria.empty",
+          "value": "Write an article to preview its field and direction here."
+        },
+        {
+          "key": "doc.ria.article",
+          "value": "Article {0}: "
+        },
+        {
+          "key": "doc.ria.nobody",
+          "value": "No body text (tags only)"
+        },
+        {
+          "key": "doc.ria.nofield",
+          "value": "No matching field (no effect)"
+        },
+        {
+          "key": "doc.ria.confidence",
+          "value": "Confidence {0}%"
+        },
+        {
+          "key": "doc.ria.more",
+          "value": "+{0} more"
+        },
+        {
+          "key": "doc.ria.more_prefix",
+          "value": ""
+        },
+        {
+          "key": "map.title",
+          "value": "Map: City terrain model"
+        },
+        {
+          "key": "map.legend.residential",
+          "value": "Residential"
+        },
+        {
+          "key": "map.legend.commercial",
+          "value": "Commercial"
+        },
+        {
+          "key": "map.legend.industrial",
+          "value": "Industrial"
+        },
+        {
+          "key": "map.legend.road",
+          "value": "Road"
+        },
+        {
+          "key": "map.legend.water",
+          "value": "Waterway"
+        },
+        {
+          "key": "map.legend.construction",
+          "value": "Under construction"
+        },
+        {
+          "key": "map.figures",
+          "value": "Indicator {0} ({1})\nInterpretation {2}"
+        },
+        {
+          "key": "map.note.empty",
+          "value": "Zone indicators change when statutes are enacted"
+        },
+        {
+          "key": "map.note.turn",
+          "value": "After session {0} is enacted"
+        },
+        {
+          "key": "map.water.label",
+          "value": "Water"
+        },
+        {
+          "key": "news.masthead",
+          "value": "The Statute Daily"
+        },
+        {
+          "key": "news.issue",
+          "value": "No. {0}"
+        },
+        {
+          "key": "news.section",
+          "value": "Front page"
+        },
+        {
+          "key": "news.source.model",
+          "value": "Article: language-model narration (for reading only; not applied to the game)"
+        },
+        {
+          "key": "news.source.template",
+          "value": "Article: template text"
+        },
+        {
+          "key": "news.warning",
+          "value": "<b>Warning: loophole triggered (total {0})</b>\n{1} valid statutes exceed the limit of {2} by {3}. Indicators moved {5} through the \"{4}\" loophole"
+        },
+        {
+          "key": "news.head.ended",
+          "value": "Civic rule ends"
+        },
+        {
+          "key": "news.head.ended_named",
+          "value": "Civic rule ends: \"{0}\""
+        },
+        {
+          "key": "news.sub.ended",
+          "value": "The term ends after session {0}"
+        },
+        {
+          "key": "news.head.start",
+          "value": "New administration takes office, awaiting statutes"
+        },
+        {
+          "key": "news.sub.start",
+          "value": "Industrial, commercial and residential districts are ready"
+        },
+        {
+          "key": "news.head.loophole",
+          "value": "Statutes overflow, loophole widens"
+        },
+        {
+          "key": "news.sub.loophole",
+          "value": "Valid statutes exceed the limit; loopholes take hold"
+        },
+        {
+          "key": "news.head.noeffect",
+          "value": "Enacted statutes had no effect in any field"
+        },
+        {
+          "key": "news.head.axis",
+          "value": "{0} ordinance enacted"
+        },
+        {
+          "key": "news.sub.omnibus",
+          "value": "Major codification reaches city hall"
+        },
+        {
+          "key": "news.sub.turn",
+          "value": "Session {0} enacted, {1} statutes valid"
+        },
+        {
+          "key": "ledger.title",
+          "value": "Ledger: sixteen axis weights"
+        },
+        {
+          "key": "ledger.section.immediate",
+          "value": "Immediate"
+        },
+        {
+          "key": "ledger.section.economy",
+          "value": "To check: economy"
+        },
+        {
+          "key": "ledger.section.society",
+          "value": "To check: society"
+        },
+        {
+          "key": "ledger.section.detail",
+          "value": "Detail"
+        },
+        {
+          "key": "ledger.law",
+          "value": "Loophole threshold"
+        },
+        {
+          "key": "ledger.law.over",
+          "value": "Over limit by {0}"
+        },
+        {
+          "key": "ledger.law.remaining",
+          "value": "{0} below limit"
+        },
+        {
+          "key": "ledger.law.loophole",
+          "value": " · Loopholes {0}"
+        },
+        {
+          "key": "ledger.detail.open",
+          "value": "- Detail: {0} fields (collapse)"
+        },
+        {
+          "key": "ledger.detail.closed",
+          "value": "+ Detail: {0} fields (expand)"
+        },
+        {
+          "key": "settings.title",
+          "value": "Settings"
+        },
+        {
+          "key": "settings.api_key",
+          "value": "Gemini API key (your own)"
+        },
+        {
+          "key": "settings.tap_to_type",
+          "value": "Tap to type"
+        },
+        {
+          "key": "settings.save",
+          "value": "Save"
+        },
+        {
+          "key": "settings.clear",
+          "value": "Clear"
+        },
+        {
+          "key": "settings.close",
+          "value": "Close"
+        },
+        {
+          "key": "settings.key_empty",
+          "value": "The key is empty. Use Clear to remove it."
+        },
+        {
+          "key": "settings.saved",
+          "value": "Saved. It is used from the next description."
+        },
+        {
+          "key": "settings.cleared",
+          "value": "Cleared. Template text is used."
+        },
+        {
+          "key": "settings.key_label",
+          "value": "Key: "
+        },
+        {
+          "key": "settings.key_set",
+          "value": "set"
+        },
+        {
+          "key": "settings.key_unset",
+          "value": "not set (template text)"
+        },
+        {
+          "key": "settings.key_note",
+          "value": "The key is kept only in this device's PlayerPrefs, never in game records or logs."
+        },
+        {
+          "key": "settings.reduce_motion",
+          "value": "Reduce motion: "
+        },
+        {
+          "key": "settings.text",
+          "value": "Text"
+        },
+        {
+          "key": "settings.layout",
+          "value": "Layout"
+        },
+        {
+          "key": "settings.layout.auto",
+          "value": "Auto"
+        },
+        {
+          "key": "settings.layout.3col",
+          "value": "3 col"
+        },
+        {
+          "key": "settings.layout.2col",
+          "value": "2 col"
+        },
+        {
+          "key": "settings.layout.1col",
+          "value": "1 col"
+        },
+        {
+          "key": "settings.dof",
+          "value": "Depth of field: "
+        },
+        {
+          "key": "settings.sound",
+          "value": "Sound: "
+        },
+        {
+          "key": "settings.on",
+          "value": "on"
+        },
+        {
+          "key": "settings.off",
+          "value": "off"
+        },
+        {
+          "key": "settings.language",
+          "value": "Language"
+        },
+        {
+          "key": "settings.lang.ja",
+          "value": "日本語"
+        },
+        {
+          "key": "settings.lang.en",
+          "value": "English"
+        },
+        {
+          "key": "settings.devmode",
+          "value": "Developer mode: "
+        }
+      ]
+    },
+    {
+      "code": "ja",
+      "entries": [
+        {
+          "key": "app.title",
+          "value": "Statute City"
+        },
+        {
+          "key": "btn.settings",
+          "value": "設定"
+        },
+        {
+          "key": "hud.turn",
+          "value": "ターン {0}/{1}"
+        },
+        {
+          "key": "hud.loophole",
+          "value": "脱法 {0} 回"
+        },
+        {
+          "key": "hud.ending",
+          "value": "結末: {0}"
+        },
+        {
+          "key": "ending.undecided",
+          "value": "未定"
+        },
+        {
+          "key": "ending.1",
+          "value": "大きな政府"
+        },
+        {
+          "key": "ending.2",
+          "value": "自由市場"
+        },
+        {
+          "key": "ending.3",
+          "value": "都市開発推進"
+        },
+        {
+          "key": "ending.4",
+          "value": "防災安全国家"
+        },
+        {
+          "key": "ending.5",
+          "value": "福祉国家"
+        },
+        {
+          "key": "ending.6",
+          "value": "環境重視"
+        },
+        {
+          "key": "ending.7",
+          "value": "観光文化立国"
+        },
+        {
+          "key": "ending.8",
+          "value": "貿易立国"
+        },
+        {
+          "key": "ending.9",
+          "value": "住宅人口政策"
+        },
+        {
+          "key": "ending.10",
+          "value": "科学技術立国"
+        },
+        {
+          "key": "ending.11",
+          "value": "エネルギー安全保障"
+        },
+        {
+          "key": "ending.12",
+          "value": "バランス型"
+        },
+        {
+          "key": "ending.101",
+          "value": "法の楽園"
+        },
+        {
+          "key": "ending.102",
+          "value": "財政破綻"
+        },
+        {
+          "key": "ending.103",
+          "value": "治安優先の福祉後退"
+        },
+        {
+          "key": "ending.104",
+          "value": "過剰規制社会"
+        },
+        {
+          "key": "tab.documents",
+          "value": "書類"
+        },
+        {
+          "key": "tab.map",
+          "value": "地図"
+        },
+        {
+          "key": "tab.news",
+          "value": "新聞"
+        },
+        {
+          "key": "tab.ledger",
+          "value": "台帳"
+        },
+        {
+          "key": "skip.hint",
+          "value": "タップで演出を省略"
+        },
+        {
+          "key": "toast.offline",
+          "value": "助言: オフラインのため定型文"
+        },
+        {
+          "key": "error.preparing",
+          "value": "準備中"
+        },
+        {
+          "key": "error.run_ended",
+          "value": "任期が終わっています"
+        },
+        {
+          "key": "error.unknown",
+          "value": "不明なエラー"
+        },
+        {
+          "key": "axis.0",
+          "value": "財政"
+        },
+        {
+          "key": "axis.1",
+          "value": "金融"
+        },
+        {
+          "key": "axis.2",
+          "value": "土地利用/都市計画"
+        },
+        {
+          "key": "axis.3",
+          "value": "建築/防災"
+        },
+        {
+          "key": "axis.4",
+          "value": "交通/インフラ"
+        },
+        {
+          "key": "axis.5",
+          "value": "治安"
+        },
+        {
+          "key": "axis.6",
+          "value": "福祉/教育/医療"
+        },
+        {
+          "key": "axis.7",
+          "value": "環境/公害"
+        },
+        {
+          "key": "axis.8",
+          "value": "人口/住宅"
+        },
+        {
+          "key": "axis.9",
+          "value": "商業/産業"
+        },
+        {
+          "key": "axis.10",
+          "value": "文化/観光"
+        },
+        {
+          "key": "axis.11",
+          "value": "外交/通商"
+        },
+        {
+          "key": "axis.12",
+          "value": "雇用/労働"
+        },
+        {
+          "key": "axis.13",
+          "value": "社会保障"
+        },
+        {
+          "key": "axis.14",
+          "value": "エネルギー/資源"
+        },
+        {
+          "key": "axis.15",
+          "value": "科学技術/研究開発"
+        },
+        {
+          "key": "axis.short.2",
+          "value": "土地"
+        },
+        {
+          "key": "axis.short.3",
+          "value": "建築"
+        },
+        {
+          "key": "axis.short.4",
+          "value": "交通"
+        },
+        {
+          "key": "axis.short.7",
+          "value": "環境"
+        },
+        {
+          "key": "axis.short.10",
+          "value": "文化"
+        },
+        {
+          "key": "axis.short.14",
+          "value": "エネ"
+        },
+        {
+          "key": "axis.short.15",
+          "value": "科学"
+        },
+        {
+          "key": "axis.none",
+          "value": "なし"
+        },
+        {
+          "key": "zone.industrial",
+          "value": "工業地区"
+        },
+        {
+          "key": "zone.commercial",
+          "value": "商業地区"
+        },
+        {
+          "key": "zone.residential",
+          "value": "住宅地区"
+        },
+        {
+          "key": "strict.strict",
+          "value": "厳格"
+        },
+        {
+          "key": "strict.standard",
+          "value": "標準"
+        },
+        {
+          "key": "strict.lax",
+          "value": "緩やか"
+        },
+        {
+          "key": "doc.title",
+          "value": "書類　条文の起草"
+        },
+        {
+          "key": "doc.syntax",
+          "value": "1行に1条。文頭の「・」は自動で付きます。行頭にタグを書ける: [期限:n] [階層:1〜3] [曖昧:0〜1000] [ナッジ] [ナッジ+説明]"
+        },
+        {
+          "key": "doc.placeholder",
+          "value": "例: 財政の健全化のため、歳出の見直しを行う"
+        },
+        {
+          "key": "doc.ria.label",
+          "value": "影響の見込み (RIA)"
+        },
+        {
+          "key": "doc.ria.caveat",
+          "value": "※ 見込みは曖昧さの分だけ割り引いた値で、当てにならない場合がある"
+        },
+        {
+          "key": "doc.seal.caption",
+          "value": "押印して公布"
+        },
+        {
+          "key": "doc.seal.ended",
+          "value": "任期満了"
+        },
+        {
+          "key": "doc.error.empty",
+          "value": "条文が空です。1行に1条を書いてから押印してください。"
+        },
+        {
+          "key": "doc.error.too_long",
+          "value": "第{0}条が {1} 字を超えています。短くしてください。"
+        },
+        {
+          "key": "doc.error.submit",
+          "value": "公布できませんでした: {0}"
+        },
+        {
+          "key": "doc.counter",
+          "value": "この条 残り {0} 字{1}　·　今期 {2} 条"
+        },
+        {
+          "key": "doc.counter.over",
+          "value": " (超過)"
+        },
+        {
+          "key": "doc.ria.empty",
+          "value": "条文を書くと、ここに分野と向きの見込みが出る"
+        },
+        {
+          "key": "doc.ria.article",
+          "value": "第{0}条　"
+        },
+        {
+          "key": "doc.ria.nobody",
+          "value": "本文がない (タグだけの行)"
+        },
+        {
+          "key": "doc.ria.nofield",
+          "value": "対応する分野なし (効果なし)"
+        },
+        {
+          "key": "doc.ria.confidence",
+          "value": "信頼度 {0}%"
+        },
+        {
+          "key": "doc.ria.more",
+          "value": "ほか {0} 条"
+        },
+        {
+          "key": "doc.ria.more_prefix",
+          "value": ""
+        },
+        {
+          "key": "map.title",
+          "value": "地図　市街の地形模型"
+        },
+        {
+          "key": "map.legend.residential",
+          "value": "住宅"
+        },
+        {
+          "key": "map.legend.commercial",
+          "value": "商業"
+        },
+        {
+          "key": "map.legend.industrial",
+          "value": "工業"
+        },
+        {
+          "key": "map.legend.road",
+          "value": "道路"
+        },
+        {
+          "key": "map.legend.water",
+          "value": "水路"
+        },
+        {
+          "key": "map.legend.construction",
+          "value": "普請中"
+        },
+        {
+          "key": "map.figures",
+          "value": "指標 {0} ({1})\n解釈 {2}"
+        },
+        {
+          "key": "map.note.empty",
+          "value": "条文を公布すると、各地区の指標が動く"
+        },
+        {
+          "key": "map.note.turn",
+          "value": "第{0}期の公布後"
+        },
+        {
+          "key": "map.water.label",
+          "value": "水路"
+        },
+        {
+          "key": "news.masthead",
+          "value": "法令日報"
+        },
+        {
+          "key": "news.issue",
+          "value": "第{0}号"
+        },
+        {
+          "key": "news.section",
+          "value": "第一面"
+        },
+        {
+          "key": "news.source.model",
+          "value": "記事: 言語モデルの描写 (読み物で、ゲームには反映しない)"
+        },
+        {
+          "key": "news.source.template",
+          "value": "記事: 定型文"
+        },
+        {
+          "key": "news.warning",
+          "value": "<b>警告　脱法が発生 (通算 {0} 回目)</b>\n有効条文 {1} 件が上限 {2} 件を {3} 件超過。「{4}」の抜け穴から指標が {5} 動いた"
+        },
+        {
+          "key": "news.head.ended",
+          "value": "市政に幕"
+        },
+        {
+          "key": "news.head.ended_named",
+          "value": "市政に幕　「{0}」"
+        },
+        {
+          "key": "news.sub.ended",
+          "value": "第{0}期をもって任期を終える"
+        },
+        {
+          "key": "news.head.start",
+          "value": "新市政が発足、条文の公布を待つ"
+        },
+        {
+          "key": "news.sub.start",
+          "value": "工業・商業・住宅の三地区、指標そろう"
+        },
+        {
+          "key": "news.head.loophole",
+          "value": "条文あふれ、抜け穴広がる"
+        },
+        {
+          "key": "news.sub.loophole",
+          "value": "有効条文が上限を超え、脱法がまかり通る"
+        },
+        {
+          "key": "news.head.noeffect",
+          "value": "公布の条文、いずれの分野にも響かず"
+        },
+        {
+          "key": "news.head.axis",
+          "value": "{0}の条例を公布"
+        },
+        {
+          "key": "news.sub.omnibus",
+          "value": "法典化の大整理、市役所に及ぶ"
+        },
+        {
+          "key": "news.sub.turn",
+          "value": "第{0}期の公布、{1} 条が有効"
+        },
+        {
+          "key": "ledger.title",
+          "value": "台帳　十六分野の重み"
+        },
+        {
+          "key": "ledger.section.immediate",
+          "value": "即時"
+        },
+        {
+          "key": "ledger.section.economy",
+          "value": "要確認　経済"
+        },
+        {
+          "key": "ledger.section.society",
+          "value": "要確認　社会"
+        },
+        {
+          "key": "ledger.section.detail",
+          "value": "詳細"
+        },
+        {
+          "key": "ledger.law",
+          "value": "脱法の閾値"
+        },
+        {
+          "key": "ledger.law.over",
+          "value": "上限を{0}件超過"
+        },
+        {
+          "key": "ledger.law.remaining",
+          "value": "上限まで残り{0}件"
+        },
+        {
+          "key": "ledger.law.loophole",
+          "value": "・脱法{0}回"
+        },
+        {
+          "key": "ledger.detail.open",
+          "value": "－ 詳細　残り {0} 分野 (たたむ)"
+        },
+        {
+          "key": "ledger.detail.closed",
+          "value": "＋ 詳細　残り {0} 分野 (開く)"
+        },
+        {
+          "key": "settings.title",
+          "value": "設定"
+        },
+        {
+          "key": "settings.api_key",
+          "value": "Gemini の API キー (自分のキー)"
+        },
+        {
+          "key": "settings.tap_to_type",
+          "value": "タップして入力"
+        },
+        {
+          "key": "settings.save",
+          "value": "保存"
+        },
+        {
+          "key": "settings.clear",
+          "value": "削除"
+        },
+        {
+          "key": "settings.close",
+          "value": "閉じる"
+        },
+        {
+          "key": "settings.key_empty",
+          "value": "キーが空です。消すときは「削除」を押してください。"
+        },
+        {
+          "key": "settings.saved",
+          "value": "保存しました。次の描写から使います。"
+        },
+        {
+          "key": "settings.cleared",
+          "value": "削除しました。定型文で動きます。"
+        },
+        {
+          "key": "settings.key_label",
+          "value": "キー: "
+        },
+        {
+          "key": "settings.key_set",
+          "value": "設定済み"
+        },
+        {
+          "key": "settings.key_unset",
+          "value": "未設定 (定型文で動作)"
+        },
+        {
+          "key": "settings.key_note",
+          "value": "キーはこの端末の PlayerPrefs にだけ保存され、ゲームの記録やログには残りません。"
+        },
+        {
+          "key": "settings.reduce_motion",
+          "value": "動きを減らす: "
+        },
+        {
+          "key": "settings.text",
+          "value": "文字"
+        },
+        {
+          "key": "settings.layout",
+          "value": "配置"
+        },
+        {
+          "key": "settings.layout.auto",
+          "value": "自動"
+        },
+        {
+          "key": "settings.layout.3col",
+          "value": "3列"
+        },
+        {
+          "key": "settings.layout.2col",
+          "value": "2列"
+        },
+        {
+          "key": "settings.layout.1col",
+          "value": "1列"
+        },
+        {
+          "key": "settings.dof",
+          "value": "奥行きのぼかし: "
+        },
+        {
+          "key": "settings.sound",
+          "value": "効果音: "
+        },
+        {
+          "key": "settings.on",
+          "value": "入"
+        },
+        {
+          "key": "settings.off",
+          "value": "切"
+        },
+        {
+          "key": "settings.language",
+          "value": "言語"
+        },
+        {
+          "key": "settings.lang.ja",
+          "value": "日本語"
+        },
+        {
+          "key": "settings.lang.en",
+          "value": "English"
+        },
+        {
+          "key": "settings.devmode",
+          "value": "開発者モード: "
+        }
+      ]
+    }
+  ]
+}

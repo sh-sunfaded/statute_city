@@ -20,10 +20,14 @@ namespace StatuteCity.Game.Ui
 
         public PaperPanel Paper { get; private set; }
 
-        private TextMeshProUGUI _issue, _headline, _subhead, _bodyLeft, _bodyRight, _source, _warningText;
+        private TextMeshProUGUI _masthead, _section, _issue, _headline, _subhead, _bodyLeft, _bodyRight, _source, _warningText;
         private RectTransform _warning;
         private Tween _fade;
         private int _shownRevision = -1;
+        private GameState _lastState;
+        private TurnReport _lastReport;
+        private string _lastNarration = "";
+        private bool _lastFromModel;
 
         public NewspaperPanel(Transform parent, CoreData data)
         {
@@ -40,9 +44,9 @@ namespace StatuteCity.Game.Ui
 
             var mast = UiFactory.Rect("Masthead", c);
             UiFactory.Layout(mast, 20f, 0f, 20f);
-            var name = UiFactory.Text("Name", mast, UiFonts.SerifBold, UiTheme.MastheadSize, UiTheme.Ink, TextAlignmentOptions.BottomLeft, 0.25f);
-            UiFactory.Stretch(name.rectTransform);
-            name.text = "法令日報";
+            _masthead = UiFactory.Text("Name", mast, UiFonts.SerifBold, UiTheme.MastheadSize, UiTheme.Ink, TextAlignmentOptions.BottomLeft, 0.25f);
+            UiFactory.Stretch(_masthead.rectTransform);
+            _masthead.text = UiStrings.T("news.masthead");
             _issue = UiFactory.Text("Issue", mast, UiFonts.SerifRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft, TextAlignmentOptions.BottomRight, 0.1f);
             UiFactory.Stretch(_issue.rectTransform);
             UiFactory.DoubleRule("Rule", c, UiTheme.Ink);
@@ -67,12 +71,12 @@ namespace StatuteCity.Game.Ui
             _warningText = UiFactory.Text("Text", _warning, UiFonts.SansMedium, UiTheme.NoteSize, UiTheme.Warning, TextAlignmentOptions.TopLeft, 0f, 1.5f);
             _warning.gameObject.SetActive(false);
 
-            var section = UiFactory.Text("Section", c, UiFonts.SansRegular, UiTheme.SectionLabelSize, UiTheme.InkSoft, TextAlignmentOptions.TopLeft, 0.2f);
-            section.text = "第一面";
+            _section = UiFactory.Text("Section", c, UiFonts.SansRegular, UiTheme.SectionLabelSize, UiTheme.InkSoft, TextAlignmentOptions.TopLeft, 0.2f);
+            _section.text = UiStrings.T("news.section");
             _headline = UiFactory.Text("Headline", c, UiFonts.SerifBold, UiTheme.HeadlineSize, UiTheme.Ink, TextAlignmentOptions.TopLeft, 0f, 1.35f);
             _subhead = UiFactory.Text("Subhead", c, UiFonts.SerifBold, UiTheme.SubheadSize, UiTheme.Ink, TextAlignmentOptions.TopLeft, 0f, 1.4f);
             // the headings keep their full height; the body below gives way (device check finding 1: the body ran over them)
-            UiFactory.KeepHeight(section);
+            UiFactory.KeepHeight(_section);
             UiFactory.KeepHeight(_headline);
             UiFactory.KeepHeight(_subhead);
             UiFactory.KeepHeight(_warningText);
@@ -119,27 +123,16 @@ namespace StatuteCity.Game.Ui
         /// <summary>Redraws the issue. <paramref name="narration"/> is the latest SLM description (may be empty).</summary>
         public void OnState(GameState s, TurnReport report, int revision, string narration, bool fromModel)
         {
+            _lastState = s;
+            _lastReport = report;
+            _lastNarration = narration ?? "";
+            _lastFromModel = fromModel;
             bool newIssue = revision != _shownRevision;
             _shownRevision = revision;
-            _issue.text = "第" + s.Turn.ToString(CultureInfo.InvariantCulture) + "号";
-
-            bool loophole = report != null && report.Loopholes != null && report.Loopholes.Count > 0;
-            _warning.gameObject.SetActive(loophole);
-            _subhead.gameObject.SetActive(!loophole);   // D2: the warning takes the room of the subhead
-            if (loophole)
-            {
-                LoopholeEvent e = report.Loopholes[report.Loopholes.Count - 1];
-                _warningText.text = "<b>警告　脱法が発生 (通算 " + e.Ordinal + " 回目)</b>\n有効条文 " + e.ValidCount + " 件が上限 " + _data.Balance.LawLimit +
-                                    " 件を " + e.Excess + " 件超過。「" + SlmPrompts.AxisName(e.RepresentativeAxis) + "」の抜け穴から指標が " +
-                                    Percent(e.Rate) + " 動いた";
-            }
-
-            Headline(s, report, out string head, out string sub);
-            _headline.text = head;
-            _subhead.text = sub;
-            SetBody(narration, fromModel);
+            UpdateTexts();
 
             if (!newIssue) return;
+            bool loophole = report != null && report.Loopholes != null && report.Loopholes.Count > 0;
             // paper-fade for a new issue, except during a loophole event (D2: the newspaper's animation stops)
             if (_fade != null) _fade.Kill();
             if (loophole)
@@ -158,33 +151,74 @@ namespace StatuteCity.Game.Ui
             DeskSounds.Paper();
         }
 
+        /// <summary>Updates masthead, headings, warning and source for the current language (D10) without a new issue.</summary>
+        public void ApplyLocale()
+        {
+            if (_masthead == null) return;
+            _masthead.text = UiStrings.T("news.masthead");
+            _section.text = UiStrings.T("news.section");
+            if (_lastState != null) UpdateTexts();
+        }
+
+        private void UpdateTexts()
+        {
+            GameState s = _lastState;
+            TurnReport report = _lastReport;
+            if (s == null) return;
+            _issue.text = UiStrings.T("news.issue", s.Turn);
+
+            bool loophole = report != null && report.Loopholes != null && report.Loopholes.Count > 0;
+            _warning.gameObject.SetActive(loophole);
+            _subhead.gameObject.SetActive(!loophole);   // D2: the warning takes the room of the subhead
+            if (loophole)
+            {
+                LoopholeEvent e = report.Loopholes[report.Loopholes.Count - 1];
+                _warningText.text = UiStrings.T("news.warning", e.Ordinal, e.ValidCount, _data.Balance.LawLimit,
+                    e.Excess, UiStrings.AxisName(e.RepresentativeAxis), Percent(e.Rate));
+            }
+
+            Headline(s, report, out string head, out string sub);
+            _headline.text = head;
+            _subhead.text = sub;
+            UpdateBody();
+        }
+
         /// <summary>Only the body changes (the narration arrives after the state changed).</summary>
         public void SetBody(string narration, bool fromModel)
         {
+            _lastNarration = narration ?? "";
+            _lastFromModel = fromModel;
+            UpdateBody();
+        }
+
+        private void UpdateBody()
+        {
+            string narration = _lastNarration ?? "";
+            // The narration body is the SLM newspaper description: it stays Japanese (UI spec §14).
             string body = narration.Length > 0 ? narration : "本日の市政に特段の動きなし。各地区は平常どおり。";
             if (_bodyLeft.text != body) _bodyLeft.text = body;
-            _source.text = narration.Length == 0 ? "" : fromModel ? "記事: 言語モデルの描写 (読み物で、ゲームには反映しない)" : "記事: 定型文";
+            _source.text = narration.Length == 0 ? "" : _lastFromModel ? UiStrings.T("news.source.model") : UiStrings.T("news.source.template");
         }
 
         private void Headline(GameState s, TurnReport report, out string head, out string sub)
         {
             if (s.RunEnded)
             {
-                string ending = s.EndingId.HasValue ? SlmPrompts.EndingName(_data, s.EndingId.Value) : "";
-                head = "市政に幕" + (ending.Length > 0 ? "　「" + ending + "」" : "");
-                sub = "第" + s.Turn + "期をもって任期を終える";
+                string ending = s.EndingId.HasValue ? UiStrings.EndingName(_data, s.EndingId.Value) : "";
+                head = ending.Length > 0 ? UiStrings.T("news.head.ended_named", ending) : UiStrings.T("news.head.ended");
+                sub = UiStrings.T("news.sub.ended", s.Turn);
                 return;
             }
             if (report == null)
             {
-                head = "新市政が発足、条文の公布を待つ";
-                sub = "工業・商業・住宅の三地区、指標そろう";
+                head = UiStrings.T("news.head.start");
+                sub = UiStrings.T("news.sub.start");
                 return;
             }
             if (report.Loopholes != null && report.Loopholes.Count > 0)
             {
-                head = "条文あふれ、抜け穴広がる";
-                sub = "有効条文が上限を超え、脱法がまかり通る";
+                head = UiStrings.T("news.head.loophole");
+                sub = UiStrings.T("news.sub.loophole");
                 return;
             }
             int axis = -1, best = 0;
@@ -196,8 +230,8 @@ namespace StatuteCity.Game.Ui
                     if (m > best) { best = m; axis = a; }
                 }
             }
-            head = axis < 0 ? "公布の条文、いずれの分野にも響かず" : SlmPrompts.AxisName(axis) + "の条例を公布";
-            sub = report.OmnibusFired ? "法典化の大整理、市役所に及ぶ" : "第" + report.Turn + "期の公布、" + s.ValidStatuteCount() + " 条が有効";
+            head = axis < 0 ? UiStrings.T("news.head.noeffect") : UiStrings.T("news.head.axis", UiStrings.AxisName(axis));
+            sub = report.OmnibusFired ? UiStrings.T("news.sub.omnibus") : UiStrings.T("news.sub.turn", report.Turn, s.ValidStatuteCount());
         }
 
         /// <summary>Takes an image out of the block's layout (it is placed by anchors).</summary>

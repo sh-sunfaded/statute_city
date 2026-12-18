@@ -41,7 +41,6 @@ namespace StatuteCity.Game
         private string _status = "";
 
         private Font _font;
-        private bool _japanese;
         private GUIStyle _label, _box, _button, _field, _selected;
         private int _styleHeight;
 
@@ -156,73 +155,75 @@ namespace StatuteCity.Game
             // in the strip above the keyboard, so that the player can see what is being typed.
             // On a short screen (a landscape phone: 432 units on the edge 40 neo) the dialog also covers the header strip:
             // below it the last row (depth of field, sound) was clipped off the screen (device check v1.3).
-            float w = Mathf.Min(560f, safe.width - 32f);
+            float w = Mathf.Min(620f, safe.width - 32f);
             bool shortScreen = safe.height < 480f;
             float top = shortScreen ? UiMetrics.Margin : UiMetrics.Margin + 52f;
-            float h = shortScreen ? safe.height - UiMetrics.Margin * 2f : Mathf.Min(420f, safe.height - 64f);
+            float h = shortScreen ? safe.height - UiMetrics.Margin * 2f : Mathf.Min(460f, safe.height - 64f);
             var r = new Rect(safe.center.x - w / 2f, safe.y + top, w, Mathf.Max(220f, h));
             if (_keyboardUp) r = new Rect(safe.center.x - w / 2f, safe.y + 2f, w, 128f);
             Solid(r);
-            GUI.Box(r, _keyboardUp ? "" : T("設定", "Settings"), _box);
+            GUI.Box(r, _keyboardUp ? "" : Ui.UiStrings.T("settings.title"), _box);
             GUILayout.BeginArea(_keyboardUp ? new Rect(r.x + 12f, r.y + 8f, r.width - 24f, r.height - 12f) : new Rect(r.x + 16f, r.y + 36f, r.width - 32f, r.height - 44f));
             float fieldH = _keyboardUp ? 36f : 44f;   // the strip above the keyboard is about 130 logical units high
-            float buttonH = _keyboardUp ? 36f : 48f;
-            GUILayout.Label(T("Gemini の API キー (自分のキー)", "Gemini API key (your own)"), _label, GUILayout.Height(_keyboardUp ? 26f : 26f));
+            float buttonH = _keyboardUp ? 36f : 44f;
+            GUILayout.Label(Ui.UiStrings.T("settings.api_key"), _label, GUILayout.Height(_keyboardUp ? 26f : 26f));
             if (UsesSystemKeyboard)
             {
                 // IMGUI text fields on a phone only hand their text back when the keyboard is dismissed. A button that shows the
                 // masked text and opens the keyboard itself keeps the text current while it is up.
-                string shown = _keyInput.Length == 0 ? T("タップして入力", "Tap to type") : new string('*', Mathf.Min(_keyInput.Length, 60));
+                string shown = _keyInput.Length == 0 ? Ui.UiStrings.T("settings.tap_to_type") : new string('*', Mathf.Min(_keyInput.Length, 60));
                 if (GUILayout.Button(shown, _field, GUILayout.Height(fieldH))) OpenKeyboard();
             }
             else
             {
                 _keyInput = GUILayout.PasswordField(_keyInput, '*', 200, _field, GUILayout.Height(fieldH));
             }
-            GUILayout.Space(_keyboardUp ? 2f : 6f);
+            GUILayout.Space(_keyboardUp ? 2f : 4f);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(T("保存", "Save"), _button, GUILayout.Height(buttonH)))
+            if (GUILayout.Button(Ui.UiStrings.T("settings.save"), _button, GUILayout.Height(buttonH)))
             {
-                if (string.IsNullOrWhiteSpace(_keyInput)) _status = T("キーが空です。消すときは「削除」を押してください。", "The key is empty. Use Clear to remove it.");
+                if (string.IsNullOrWhiteSpace(_keyInput)) _status = Ui.UiStrings.T("settings.key_empty");
                 else
                 {
                     SlmKeyStore.Set(_keyInput);
                     CloseKeyboard();
                     _keyInput = "";   // the typed key is dropped from memory as soon as it is saved
-                    _status = T("保存しました。次の描写から使います。", "Saved. It is used from the next description.");
+                    _status = Ui.UiStrings.T("settings.saved");
                 }
             }
-            if (GUILayout.Button(T("削除", "Clear"), _button, GUILayout.Height(buttonH)))
+            if (GUILayout.Button(Ui.UiStrings.T("settings.clear"), _button, GUILayout.Height(buttonH)))
             {
                 SlmKeyStore.Set("");
                 CloseKeyboard();
                 _keyInput = "";
-                _status = T("削除しました。定型文で動きます。", "Cleared. Template text is used.");
+                _status = Ui.UiStrings.T("settings.cleared");
             }
-            if (GUILayout.Button(T("閉じる", "Close"), _button, GUILayout.Height(buttonH))) { _open = false; CloseKeyboard(); _keyInput = ""; }
+            if (GUILayout.Button(Ui.UiStrings.T("settings.close"), _button, GUILayout.Height(buttonH))) { _open = false; CloseKeyboard(); _keyInput = ""; }
             GUILayout.EndHorizontal();
             if (_keyboardUp) { GUILayout.EndArea(); return; }
-            GUILayout.Space(4f);
-            GUILayout.Label(T("キー: ", "Key: ") + (_provider != null && _provider.HasKey ? T("設定済み", "set") : T("未設定 (定型文で動作)", "not set (template text)")), _label);
+            GUILayout.Space(2f);
+            GUILayout.Label(Ui.UiStrings.T("settings.key_label") + (_provider != null && _provider.HasKey ? Ui.UiStrings.T("settings.key_set") : Ui.UiStrings.T("settings.key_unset")), _label);
             if (_status.Length > 0) GUILayout.Label(_status, _label);
-            GUILayout.Label(T("キーはこの端末の PlayerPrefs にだけ保存され、ゲームの記録やログには残りません。", "The key is kept only in this device's PlayerPrefs, never in game records or logs."), _label);
+            GUILayout.Label(Ui.UiStrings.T("settings.key_note"), _label);
             DrawDisplaySettings(buttonH);
             GUILayout.EndArea();
         }
 
-        /// <summary>Display settings of the desk (UI spec §4/§6/§11): reduce motion, text size, layout, depth of field, sound. Saved in PlayerPrefs.</summary>
+        /// <summary>Display settings of the desk (UI spec §4/§6/§11): reduce motion, text size, layout, depth of field, sound, language, developer mode. Saved in PlayerPrefs.</summary>
         private void DrawDisplaySettings(float buttonH)
         {
             // three compact rows so that the whole dialog fits a landscape phone (about 375 logical units high)
             float rowH = Mathf.Min(buttonH, 44f);
-            GUILayout.Space(6f);
+            string onOff = null;
+            GUILayout.Space(4f);
             GUILayout.BeginHorizontal();
             bool reduce = Ui.UiSettings.ReduceMotion;
-            if (GUILayout.Button(T("動きを減らす: ", "Reduce motion: ") + (reduce ? T("入", "on") : T("切", "off")), reduce ? _selected : _button, GUILayout.Height(rowH)))
+            onOff = reduce ? Ui.UiStrings.T("settings.on") : Ui.UiStrings.T("settings.off");
+            if (GUILayout.Button(Ui.UiStrings.T("settings.reduce_motion") + onOff, reduce ? _selected : _button, GUILayout.Height(rowH)))
             {
                 Ui.UiSettings.ReduceMotion = !reduce;
             }
-            GUILayout.Label(T("文字", "Text"), _label, GUILayout.Width(40f), GUILayout.Height(rowH));
+            GUILayout.Label(Ui.UiStrings.T("settings.text"), _label, GUILayout.Width(40f), GUILayout.Height(rowH));
             string[] scales = { "1", "1.15", "1.3" };
             for (int i = 0; i < scales.Length; i++)
             {
@@ -231,25 +232,45 @@ namespace StatuteCity.Game
             }
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
-            GUILayout.Label(T("配置", "Layout"), _label, GUILayout.Width(40f), GUILayout.Height(rowH));
-            string[] layouts = { T("自動", "Auto"), T("3列", "3 col"), T("2列", "2 col"), T("1列", "1 col") };
+            GUILayout.Label(Ui.UiStrings.T("settings.layout"), _label, GUILayout.Width(56f), GUILayout.Height(rowH));
+            string[] layouts = { Ui.UiStrings.T("settings.layout.auto"), Ui.UiStrings.T("settings.layout.3col"), Ui.UiStrings.T("settings.layout.2col"), Ui.UiStrings.T("settings.layout.1col") };
             for (int i = 0; i < layouts.Length; i++)
             {
                 bool on = (int)Ui.UiSettings.Layout == i;
                 if (GUILayout.Button((on ? "● " : "") + layouts[i], on ? _selected : _button, GUILayout.Height(rowH))) Ui.UiSettings.Layout = (Ui.DeskLayoutMode)i;
             }
+            bool dev = Ui.UiSettings.DeveloperMode;
+            onOff = dev ? Ui.UiStrings.T("settings.on") : Ui.UiStrings.T("settings.off");
+            if (GUILayout.Button(Ui.UiStrings.T("settings.devmode") + onOff, dev ? _selected : _button, GUILayout.Height(rowH)))
+            {
+                Ui.UiSettings.DeveloperMode = !dev;
+            }
             GUILayout.EndHorizontal();
-            // the 3D desk (UI spec §11 D6): depth of field (also off while "reduce motion" is on) and the sound effects
+            // the 3D desk (UI spec §11 D6): depth of field (also off while "reduce motion" is on), sound, language (D10)
             GUILayout.BeginHorizontal();
             bool dof = Ui.UiSettings.DepthOfField;
-            if (GUILayout.Button(T("奥行きのぼかし: ", "Depth of field: ") + (dof ? T("入", "on") : T("切", "off")), dof ? _selected : _button, GUILayout.Height(rowH)))
+            onOff = dof ? Ui.UiStrings.T("settings.on") : Ui.UiStrings.T("settings.off");
+            if (GUILayout.Button(Ui.UiStrings.T("settings.dof") + onOff, dof ? _selected : _button, GUILayout.Height(rowH)))
             {
                 Ui.UiSettings.DepthOfField = !dof;
             }
             bool sound = !Ui.UiSettings.Mute;
-            if (GUILayout.Button(T("効果音: ", "Sound: ") + (sound ? T("入", "on") : T("切", "off")), sound ? _selected : _button, GUILayout.Height(rowH)))
+            onOff = sound ? Ui.UiStrings.T("settings.on") : Ui.UiStrings.T("settings.off");
+            if (GUILayout.Button(Ui.UiStrings.T("settings.sound") + onOff, sound ? _selected : _button, GUILayout.Height(rowH)))
             {
                 Ui.UiSettings.Mute = sound;
+            }
+            GUILayout.Label(Ui.UiStrings.T("settings.language"), _label, GUILayout.Width(72f), GUILayout.Height(rowH));
+            bool ja = Ui.UiSettings.Japanese;
+            if (GUILayout.Button((ja ? "● " : "") + Ui.UiStrings.T("settings.lang.ja"), ja ? _selected : _button, GUILayout.Height(rowH)))
+            {
+                _status = "";
+                Ui.UiSettings.Locale = "ja";
+            }
+            if (GUILayout.Button((!ja ? "● " : "") + Ui.UiStrings.T("settings.lang.en"), !ja ? _selected : _button, GUILayout.Height(rowH)))
+            {
+                _status = "";
+                Ui.UiSettings.Locale = "en";
             }
             GUILayout.EndHorizontal();
         }
@@ -280,11 +301,6 @@ namespace StatuteCity.Game
             _keyboard = null;
         }
 
-        private string T(string japanese, string english)
-        {
-            return _japanese ? japanese : english;
-        }
-
         private void EnsureStyles()
         {
             if (_font == null)
@@ -296,8 +312,6 @@ namespace StatuteCity.Game
                 TMPro.TMP_FontAsset sans = Ui.UiFonts.SansRegular;
                 _font = sans != null ? sans.sourceFontFile : null;
                 if (_font == null) _font = Font.CreateDynamicFontFromOSFont(new[] { "Noto Sans JP", "Noto Sans CJK JP", "Droid Sans Fallback", "Yu Gothic UI", "Meiryo", "Hiragino Sans", "MS Gothic" }, 16);
-                _font.RequestCharactersInTexture("設定助言", 16);
-                _japanese = _font.HasCharacter('設') && _font.HasCharacter('助');
                 _styleHeight = -1;
             }
             int sig = UiMetrics.Signature;

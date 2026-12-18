@@ -28,6 +28,12 @@ namespace StatuteCity.Game.Ui
         /// <summary>The paper canvas' root: the desk layout places the papers in it (canvas units, size set by Fit).</summary>
         public RectTransform Papers { get; private set; }
 
+        /// <summary>
+        /// Root of the 3D things standing on the desk plane (the terrain model, D13). It has no rotation, its local
+        /// coordinates are desk canvas units (x right, y up, z away) and its scale is world metres per canvas unit.
+        /// </summary>
+        public Transform ModelRoot { get; private set; }
+
         private readonly DeskLens _lens;
         private readonly RawImage _wood;
         private readonly Image _deskColour;
@@ -74,6 +80,14 @@ namespace StatuteCity.Game.Ui
             Papers.pivot = new Vector2(0.5f, 0.5f);
             Papers.position = Vector3.zero;
             Papers.rotation = Quaternion.Euler(90f, 0f, 0f);   // lying face up: canvas +Y = world +Z (away), canvas -Z = world up
+
+            var modelGo = new GameObject("DeskModel");
+            modelGo.layer = DeskLayer;
+            modelGo.transform.SetParent(parent, false);
+            modelGo.transform.localPosition = Vector3.zero;
+            modelGo.transform.localRotation = Quaternion.identity;
+            modelGo.transform.localScale = Vector3.one * WorldPerUnit;
+            ModelRoot = modelGo.transform;
 
             // the desk itself under the papers, far wider than the view; the camera's clear colour is the same brown
             _deskColour = UiFactory.Image("DeskColour", Papers, UiTheme.Desk);
@@ -134,6 +148,9 @@ namespace StatuteCity.Game.Ui
             }
             Papers.sizeDelta = new Vector2(w, h);
             Papers.localScale = new Vector3(_unitsToWorld, _unitsToWorld, _unitsToWorld);
+            ModelRoot.localPosition = Vector3.zero;
+            ModelRoot.localRotation = Quaternion.identity;
+            ModelRoot.localScale = new Vector3(_unitsToWorld, _unitsToWorld, _unitsToWorld);
             _basePosition = position;
             _baseRotation = rotation;
             cam.transform.SetPositionAndRotation(position, rotation);
