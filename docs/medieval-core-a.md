@@ -202,3 +202,62 @@ A専用の検査用数値に基づく実装であり、本番調整は最初の�
 - 計画Aの対象ファイル記載には `MedievalDevelopmentSimulation.cs` が A8 の対象として明記されていないが、A8 で因果記録を追加するためこのファイルを小さく更新した。
 - A9 の代表シナリオで道路封鎖と水質悪化を条文から発生させるため、A専用の `medieval-keywords.json` に3語を追加した。本番キーワードの確定ではない。
 - 仕様書と実装計画の記述を変更する必要は見つかっていない。
+
+## 2026-12-18 追記: 計画A 独立検収記録 (計画B B0)
+
+計画Bの開始前に、計画Aの main マージ後の基準コミットで検収をやり直した記録。計画Aの実装コードは変更していない。
+
+### 基準コミットとコミット一覧の補完
+
+- 実際の基準コミット: `68ab1d6bb6fe9a32420296d9788a2de81ff0df35` (PR #3 のマージコミット)
+- `998c7c6144bfaaaee3748e4ea06629a447bd2f1b` が祖先に含まれることを確認。
+- 上記のコミット一覧に未記載だった後続コミットを履歴を消さずに次のとおり補う。
+  - `c2bad8ac21190436f01ae301968c85ddc325cf8e` 2026-12-18 A7: 用途転換を優先用途テンプレートがある地区に限定する
+  - `e813b6ce91175e989c5807e5a8f87103bfb0af5f` 2026-12-18 CI: リリースworkflowのsecrets条件を修正する
+  - `6883b826840eab9b6cf84c4ffeec230665c7a2b9` 2026-12-18 CI: リリースworkflowのアクションをコミットSHAで固定する
+  - `10ebc07322531086e7707aad5d07cd59f897033c` 2026-12-18 CI: リリースworkflow修正の記録を更新する
+  - `aa74611b3172b54fa65b5b528639e625cad4eee2` 2026-12-18 CI: SonarCloudの解析対象外設定を記録する
+
+### 独立再実行した検査
+
+- `scripts/sync-unity-plugins.sh`: 成功。Core DLL の SHA-256 は `688ce80a4fc749da49a2189b43aa684ce8bd0e945a697a99350e10ed32b6f5dd` で Release 出力と一致。
+- `DOTNET_ROLL_FORWARD=Major dotnet test tests/StatuteCity.Core.Tests/StatuteCity.Core.Tests.csproj --nologo`: 380 件通過、失敗0、スキップ0。
+- `UNITY=... UNITY_WRAPPER=... scripts/ci/run-checks.sh linux`: ALL GREEN。batch 8本と 06 の再現性確認が PASS。
+- `UNITY=... UNITY_WRAPPER=... scripts/ci/run-checks.sh linux-release`: ALL GREEN。batch 8本と 06 の再現性確認が PASS。
+- 現行 stateHash 8本は次を再確認した。
+  - `01-normal.json`: `4b81fdab7b77a2488aad876bf62886204001b3191d5383f57d53051f88a8b4f2`
+  - `02-loophole.json`: `439080a2d3e8d147591af4a13c94ce131d0a9bac2a408b20e7592e6abf622e42`
+  - `03-hierarchy.json`: `ff3b6013d6cd22b7323dedbc0c6b42e929ecbb1f6c7c6a20e98f8b1c8c830d6f`
+  - `04-sunset.json`: `1d3c2d9baa9467798ecdb85c56e0c8925c54c9611a3d73a316fa4269016666b7`
+  - `05-ending.json`: `cfddf2e18d1a574bd6be045b15efcc5cef926f9b63952c69130b61ac0b0b5050`
+  - `06-reproducible.json`: `10fbd22f885c84918b49fb82bf30a1e062a2600cab76cdbd65a843ab522c8f61`
+  - `07-rule-distortion.json`: `88c843b20333323c2aaf0ed62c3b81adc70f74e34de84fe575e0414f91b4a0c7`
+  - `08-economic-distortion.json`: `11730130792006a9800750108801e96965a257d61fbd6de40bed4cfc90418772`
+
+### 変更範囲の確認
+
+`998c7c6144bfaaaee3748e4ea06629a447bd2f1b..68ab1d6bb6fe9a32420296d9788a2de81ff0df35` の差分は次の例外だけだった。
+
+- 計画Aで許可された新規 `Medieval*` コアとテスト、A専用 fixture と golden、`TestSupport.cs` への追加、`docs/medieval-core-a.md`
+- 公開用手順の変更である `.github/workflows/release.yml`。これは別判断で残す例外とし、計画Aの検査成功の証拠には使わない。リリースworkflowは実行しておらず、Android リリースの動作は未検証。
+- `data/`、`src/StatuteCity.Core/StatuteCity.Core.csproj`、既存コア (`Engine`、`GameState`、`StateSerializer` など)、Unity、Bridge、SLM、UI、`tools/`、`scripts/`、`tests/batch/` の8本と期待hashに差分はない。現行 `data/keywords.json`、`data/endings.json`、`data/balance.json` の SHA-256 は上記の記録値のまま。
+
+### A9 20ターン golden の再計算
+
+独立した検証プログラムで A専用 fixture を読み込み、同じ seed 4242 と条文列を実行して `MedievalStateSerializer.Hash` で再計算した。
+
+- 初期状態 hash: `e97e18d0ac23dd47bbda93b5ba7f220371a7549111743a08da2929b86bfefb6f`
+- 最終状態 hash: `fbd3fc37ac9a382ee98b5ee433bf78e9383592d37c432ff0eb0a1e32b51f3b1e`
+- golden 最終JSONから読み戻した状態の hash も上記と一致し、正規JSON全体も一致。
+- 20ターンすべての中間 hash、W、地区、建物、ネットワークの記録が golden summary と一致。
+- 設計書§5の順序について、各ターンで次を確認した (800項目、不一致0)。
+  - 重みの減衰とΔ加算の結果が W と一致する (順序1〜2)。
+  - 税率は更新後 W を使い、税収は直前ターンの地価を使う (順序3が5より前)。
+  - 水需要は直前ターンの建物数と人口を使う (順序4が5より前)。
+- 20ターン目に休止せず終了し、endingId 6 が記録と一致。最終状態は `RunEnded=true`、`Turn=20`。
+
+### 未実施・未確認
+
+- リリースworkflow (`release.yml`) は実行しておらず、Android リリースと実機確認は未検証。
+- 中世版の別プロセス検査と中世版 batch は計画C C5 の担当のため未実施。
+- 計画Bの3D地図、Editor自己検査、性能計測、日英と文字スケールの受入はこの追記の後で実施する。
