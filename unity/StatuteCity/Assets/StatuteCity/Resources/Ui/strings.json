@@ -590,6 +590,102 @@
         {
           "key": "settings.devmode",
           "value": "Developer mode: "
+        },
+        {
+          "key": "medieval.title",
+          "value": "Medieval City Map"
+        },
+        {
+          "key": "medieval.district.castle",
+          "value": "Castle"
+        },
+        {
+          "key": "medieval.district.market",
+          "value": "Market"
+        },
+        {
+          "key": "medieval.district.artisan",
+          "value": "Artisan"
+        },
+        {
+          "key": "medieval.district.residential",
+          "value": "Residential"
+        },
+        {
+          "key": "medieval.district.riverside",
+          "value": "Riverside"
+        },
+        {
+          "key": "medieval.district.temple",
+          "value": "Temple"
+        },
+        {
+          "key": "medieval.district.farm",
+          "value": "Farm"
+        },
+        {
+          "key": "medieval.district.outer",
+          "value": "Outer"
+        },
+        {
+          "key": "medieval.view.city",
+          "value": "City"
+        },
+        {
+          "key": "medieval.layer.normal",
+          "value": "Normal"
+        },
+        {
+          "key": "medieval.layer.roads",
+          "value": "Roads"
+        },
+        {
+          "key": "medieval.layer.water",
+          "value": "Water"
+        },
+        {
+          "key": "medieval.layer.landvalue",
+          "value": "Land value"
+        },
+        {
+          "key": "medieval.layer.risk",
+          "value": "Risk"
+        },
+        {
+          "key": "medieval.camera.zoom_in",
+          "value": "Zoom in"
+        },
+        {
+          "key": "medieval.camera.zoom_out",
+          "value": "Zoom out"
+        },
+        {
+          "key": "medieval.camera.rotate_left",
+          "value": "Rotate left"
+        },
+        {
+          "key": "medieval.camera.rotate_right",
+          "value": "Rotate right"
+        },
+        {
+          "key": "medieval.legend.normal",
+          "value": "Base map: choose a layer below"
+        },
+        {
+          "key": "medieval.legend.roads",
+          "value": "Roads: {0} blocked, {1} bridges, {2} isolated districts"
+        },
+        {
+          "key": "medieval.legend.water",
+          "value": "Water: {0} shortage districts, {1} polluted districts"
+        },
+        {
+          "key": "medieval.legend.landvalue",
+          "value": "Land value: {0} to {1}"
+        },
+        {
+          "key": "medieval.legend.risk",
+          "value": "Observed buildings {0}, confirmed disasters {1}, repairs {2}"
         }
       ]
     },
@@ -1183,6 +1279,102 @@
         {
           "key": "settings.devmode",
           "value": "開発者モード: "
+        },
+        {
+          "key": "medieval.title",
+          "value": "中世都市地図"
+        },
+        {
+          "key": "medieval.district.castle",
+          "value": "城下"
+        },
+        {
+          "key": "medieval.district.market",
+          "value": "市場"
+        },
+        {
+          "key": "medieval.district.artisan",
+          "value": "職人町"
+        },
+        {
+          "key": "medieval.district.residential",
+          "value": "住宅町"
+        },
+        {
+          "key": "medieval.district.riverside",
+          "value": "河岸"
+        },
+        {
+          "key": "medieval.district.temple",
+          "value": "寺町"
+        },
+        {
+          "key": "medieval.district.farm",
+          "value": "農地"
+        },
+        {
+          "key": "medieval.district.outer",
+          "value": "外町"
+        },
+        {
+          "key": "medieval.view.city",
+          "value": "全市"
+        },
+        {
+          "key": "medieval.layer.normal",
+          "value": "通常"
+        },
+        {
+          "key": "medieval.layer.roads",
+          "value": "道路"
+        },
+        {
+          "key": "medieval.layer.water",
+          "value": "水"
+        },
+        {
+          "key": "medieval.layer.landvalue",
+          "value": "地価"
+        },
+        {
+          "key": "medieval.layer.risk",
+          "value": "危険度"
+        },
+        {
+          "key": "medieval.camera.zoom_in",
+          "value": "拡大"
+        },
+        {
+          "key": "medieval.camera.zoom_out",
+          "value": "縮小"
+        },
+        {
+          "key": "medieval.camera.rotate_left",
+          "value": "左回転"
+        },
+        {
+          "key": "medieval.camera.rotate_right",
+          "value": "右回転"
+        },
+        {
+          "key": "medieval.legend.normal",
+          "value": "基本表示: 下のボタンで情報層を切り替えます"
+        },
+        {
+          "key": "medieval.legend.roads",
+          "value": "道路: 封鎖 {0}、橋 {1}、孤立地区 {2}"
+        },
+        {
+          "key": "medieval.legend.water",
+          "value": "水: 不足 {0} 地区、汚染 {1} 地区"
+        },
+        {
+          "key": "medieval.legend.landvalue",
+          "value": "地価: {0} から {1}"
+        },
+        {
+          "key": "medieval.legend.risk",
+          "value": "点検済み {0} 棟、確定災害 {1} 件、修繕 {2} 件"
         }
       ]
     }
