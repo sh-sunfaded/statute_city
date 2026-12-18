@@ -1,0 +1,23 @@
+1
+00:00:00,000 --> 00:00:10,000
+Statute City - a city-builder where you write laws, not buildings.
+
+2
+00:00:10,000 --> 00:00:25,000
+Draft statutes in free text. Each article shifts 16 weighted axes of the city.
+
+3
+00:00:25,000 --> 00:00:40,000
+Preview the impact before you sign. Ambiguous laws are less predictable.
+
+4
+00:00:40,000 --> 00:00:55,000
+Your laws deterministically distort the map, rules and economy.
+
+5
+00:00:55,000 --> 00:01:10,000
+Runtime narration, and 12+4 endings. The same laws always produce the same city.
+
+6
+00:01:10,000 --> 00:01:24,000
+Coming to PC and Android by March 2028.
