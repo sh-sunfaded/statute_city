@@ -22,6 +22,9 @@
     { "keyword": "あ印", "axis": 2, "delta": 40, "priority": 10 },
     { "keyword": "い印", "axis": 3, "delta": 50, "priority": 10 },
     { "keyword": "う印", "axis": 4, "delta": 60, "priority": 30 },
-    { "keyword": "え印", "axis": 5, "delta": 70, "priority": 10 }
+    { "keyword": "え印", "axis": 5, "delta": 70, "priority": 10 },
+    { "keyword": "道路封鎖", "axis": 4, "delta": -500, "priority": 20 },
+    { "keyword": "汚水放流", "axis": 7, "delta": -500, "priority": 20 },
+    { "keyword": "清流復旧", "axis": 7, "delta": 400, "priority": 20 }
   ]
 }
