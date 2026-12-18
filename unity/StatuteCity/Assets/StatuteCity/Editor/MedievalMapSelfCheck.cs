@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using StatuteCity.Core;
 using StatuteCity.Game;
@@ -50,20 +51,35 @@ namespace StatuteCity.EditorTools
         public static void Run()
         {
             var results = new List<CheckResult>();
-            RunCheck(results, "Layout_Has384UniqueStableParcels", Layout_Has384UniqueStableParcels);
-            RunCheck(results, "PublicSnapshot_ExcludesHiddenInformation", PublicSnapshot_ExcludesHiddenInformation);
-            RunCheck(results, "PublicSnapshot_HiddenChangesDoNotChangeOutput", PublicSnapshot_HiddenChangesDoNotChangeOutput);
-            RunCheck(results, "MeshBuilder_CombinesByDistrictAndMaterial", MeshBuilder_CombinesByDistrictAndMaterial);
-            RunCheck(results, "InitialAndMaximumMaps_ReportObjectCounts", InitialAndMaximumMaps_ReportObjectCounts);
-            RunCheck(results, "CityScreenshot_ContainsApprovedBuildingTypes", CityScreenshot_ContainsApprovedBuildingTypes);
-            RunCheck(results, "Camera_ClampsPanZoomAndRotation", Camera_ClampsPanZoomAndRotation);
-            RunCheck(results, "DistrictSelection_DoesNotChangeStateHash", DistrictSelection_DoesNotChangeStateHash);
-            RunCheck(results, "CityAndDistrictScreenshots_AreDistinct", CityAndDistrictScreenshots_AreDistinct);
-            RunCheck(results, "Layers_ShowOnlySelectedInformation", Layers_ShowOnlySelectedInformation);
-            RunCheck(results, "RiskLayer_ExcludesUninspectedValues", RiskLayer_ExcludesUninspectedValues);
-            RunCheck(results, "HiddenDeteriorationAndFutureDisasters_AreNotVisible", HiddenDeteriorationAndFutureDisasters_AreNotVisible);
-            RunCheck(results, "Metrics_ReportInitialAndMaximumScene", Metrics_ReportInitialAndMaximumScene);
-            RunCheck(results, "PcScene_Meets60FpsTarget", PcScene_Meets60FpsTarget);
+            string savedLocale = UiSettings.Locale;
+            int savedScale = UiSettings.TextScaleIndex;
+            bool savedReduce = UiSettings.ReduceMotion;
+            try
+            {
+                RunCheck(results, "Layout_Has384UniqueStableParcels", Layout_Has384UniqueStableParcels);
+                RunCheck(results, "PublicSnapshot_ExcludesHiddenInformation", PublicSnapshot_ExcludesHiddenInformation);
+                RunCheck(results, "PublicSnapshot_HiddenChangesDoNotChangeOutput", PublicSnapshot_HiddenChangesDoNotChangeOutput);
+                RunCheck(results, "MeshBuilder_CombinesByDistrictAndMaterial", MeshBuilder_CombinesByDistrictAndMaterial);
+                RunCheck(results, "InitialAndMaximumMaps_ReportObjectCounts", InitialAndMaximumMaps_ReportObjectCounts);
+                RunCheck(results, "CityScreenshot_ContainsApprovedBuildingTypes", CityScreenshot_ContainsApprovedBuildingTypes);
+                RunCheck(results, "Camera_ClampsPanZoomAndRotation", Camera_ClampsPanZoomAndRotation);
+                RunCheck(results, "DistrictSelection_DoesNotChangeStateHash", DistrictSelection_DoesNotChangeStateHash);
+                RunCheck(results, "CityAndDistrictScreenshots_AreDistinct", CityAndDistrictScreenshots_AreDistinct);
+                RunCheck(results, "Layers_ShowOnlySelectedInformation", Layers_ShowOnlySelectedInformation);
+                RunCheck(results, "RiskLayer_ExcludesUninspectedValues", RiskLayer_ExcludesUninspectedValues);
+                RunCheck(results, "HiddenDeteriorationAndFutureDisasters_AreNotVisible", HiddenDeteriorationAndFutureDisasters_AreNotVisible);
+                RunCheck(results, "Metrics_ReportInitialAndMaximumScene", Metrics_ReportInitialAndMaximumScene);
+                RunCheck(results, "PcScene_Meets60FpsTarget", PcScene_Meets60FpsTarget);
+                RunCheck(results, "Strings_HaveMatchingJaAndEnKeys", Strings_HaveMatchingJaAndEnKeys);
+                RunCheck(results, "Labels_FitAtAllApprovedTextScales", Labels_FitAtAllApprovedTextScales);
+                RunCheck(results, "LegacyMap_RemainsUnchanged", LegacyMap_RemainsUnchanged);
+            }
+            finally
+            {
+                UiSettings.Locale = savedLocale;
+                UiSettings.TextScaleIndex = savedScale;
+                UiSettings.ReduceMotion = savedReduce;
+            }
             WriteReport(results);
             int failures = 0;
             for (int i = 0; i < results.Count; i++) if (!results[i].Passed) failures++;
@@ -851,6 +867,22 @@ namespace StatuteCity.EditorTools
             }
             Assert(sawObserved && sawDisaster && sawRepair, "risk layer must show inspected, confirmed disaster and repair information");
             Assert(insRisk.Markers.Count == 3, "risk layer should contain only the inspected building and two confirmed history markers");
+            MedievalMapView view = NewView();
+            try
+            {
+                UiSettings.Locale = "ja";
+                UiSettings.TextScaleIndex = 0;
+                view.ShowSnapshot(insSnap);
+                view.SetLayer(MedievalMapLayer.Risk);
+                string path = Path.Combine(OutDir, "risk_inspected_ja.png");
+                CaptureView(view, path, 1280, 720);
+                Assert(new FileInfo(path).Length > 10000, "risk inspected screenshot too small");
+                Note("b4.riskScreenshot", path);
+            }
+            finally
+            {
+                DestroyView(view);
+            }
         }
 
         private static void HiddenDeteriorationAndFutureDisasters_AreNotVisible()
@@ -1042,6 +1074,214 @@ namespace StatuteCity.EditorTools
             {
                 DestroyView(view);
             }
+        }
+
+        private static readonly string[] RequiredMapStringKeys =
+        {
+            "medieval.title",
+            "medieval.district.castle", "medieval.district.market", "medieval.district.artisan", "medieval.district.residential",
+            "medieval.district.riverside", "medieval.district.temple", "medieval.district.farm", "medieval.district.outer",
+            "medieval.view.city",
+            "medieval.layer.normal", "medieval.layer.roads", "medieval.layer.water", "medieval.layer.landvalue", "medieval.layer.risk",
+            "medieval.camera.zoom_in", "medieval.camera.zoom_out", "medieval.camera.rotate_left", "medieval.camera.rotate_right",
+            "medieval.legend.normal", "medieval.legend.roads", "medieval.legend.water", "medieval.legend.landvalue", "medieval.legend.risk",
+        };
+
+        private static string FileSha256(string path)
+        {
+            using (var sha = SHA256.Create())
+            {
+                byte[] bytes = File.ReadAllBytes(path);
+                byte[] hash = sha.ComputeHash(bytes);
+                var sb = new StringBuilder(hash.Length * 2);
+                for (int i = 0; i < hash.Length; i++) sb.Append(hash[i].ToString("x2", CultureInfo.InvariantCulture));
+                return sb.ToString();
+            }
+        }
+
+        private static string EscapeJsonString(string s)
+        {
+            if (s == null) return "";
+            return s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "");
+        }
+
+        private static void Strings_HaveMatchingJaAndEnKeys()
+        {
+            string path = Path.Combine(RepoRoot, "unity", "StatuteCity", "Assets", "StatuteCity", "Resources", "Ui", "strings.json");
+            string json = File.ReadAllText(path, new UTF8Encoding(false));
+            var parsed = JsonParser.Parse(json);
+            Assert(parsed.IsOk, "strings.json parse failed: " + parsed.Error);
+            JsonValue locales = parsed.Value.Get("locales");
+            Assert(locales != null && locales.Kind == JsonKind.Array, "strings.json has no locales array");
+            var maps = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+            for (int i = 0; i < locales.Items.Count; i++)
+            {
+                JsonValue loc = locales.Items[i];
+                string code = loc.Get("code").StringValue;
+                var map = new Dictionary<string, string>(StringComparer.Ordinal);
+                JsonValue entries = loc.Get("entries");
+                for (int e = 0; e < entries.Items.Count; e++)
+                {
+                    string key = entries.Items[e].Get("key").StringValue;
+                    string value = entries.Items[e].Get("value").StringValue;
+                    Assert(!map.ContainsKey(key), "duplicate string key in " + code + ": " + key);
+                    map[key] = value;
+                }
+                maps[code] = map;
+            }
+            Assert(maps.ContainsKey("en") && maps.ContainsKey("ja"), "strings.json must contain locales en and ja");
+            var en = maps["en"];
+            var ja = maps["ja"];
+            Assert(en.Count == ja.Count, "ja/en key count differs");
+            foreach (KeyValuePair<string, string> kv in en) Assert(ja.ContainsKey(kv.Key), "missing ja key: " + kv.Key);
+            foreach (KeyValuePair<string, string> kv in ja) Assert(en.ContainsKey(kv.Key), "missing en key: " + kv.Key);
+            for (int i = 0; i < RequiredMapStringKeys.Length; i++)
+            {
+                string key = RequiredMapStringKeys[i];
+                Assert(en.ContainsKey(key) && !string.IsNullOrEmpty(en[key]), "missing en map string: " + key);
+                Assert(ja.ContainsKey(key) && !string.IsNullOrEmpty(ja[key]), "missing ja map string: " + key);
+            }
+            string enLegacy = LegacyStringsCanonical(en, "en");
+            string jaLegacy = LegacyStringsCanonical(ja, "ja");
+            Assert(StateSerializer.Sha256Hex(enLegacy) == "3272ade54935ab7ae7ab438cba6f1580e3ed3f7170393c10e2395cdb9428bb77", "legacy en strings changed");
+            Assert(StateSerializer.Sha256Hex(jaLegacy) == "0ca2c1487868a42653b83fcd0bc226420473a8fdf5c78f700944b905a6c440b4", "legacy ja strings changed");
+            int enLegacyCount = 0;
+            foreach (KeyValuePair<string, string> kv in en) if (!kv.Key.StartsWith("medieval.", StringComparison.Ordinal)) enLegacyCount++;
+            Assert(enLegacyCount == 147, "legacy key count changed: " + enLegacyCount);
+            Note("b6.strings", "enKeys=" + en.Count + ";jaKeys=" + ja.Count + ";legacyKeys=" + enLegacyCount);
+        }
+
+        private static string LegacyStringsCanonical(Dictionary<string, string> map, string code)
+        {
+            var keys = new List<string>();
+            foreach (KeyValuePair<string, string> kv in map) if (!kv.Key.StartsWith("medieval.", StringComparison.Ordinal)) keys.Add(kv.Key);
+            keys.Sort(StringComparer.Ordinal);
+            var sb = new StringBuilder();
+            sb.Append(code).Append('|');
+            for (int i = 0; i < keys.Count; i++) sb.Append(keys[i]).Append('=').Append(map[keys[i]]).Append('\n');
+            return sb.ToString();
+        }
+
+        private static void CheckFit(MedievalMapView view, string context)
+        {
+            Canvas.ForceUpdateCanvases();
+            float cw = view.CanvasWidth, ch = view.CanvasHeight;
+            MedievalMapScreenRect map = view.MapAreaRect;
+            MedievalMapScreenRect top = view.TopPanelRect;
+            MedievalMapScreenRect bottom = view.BottomPanelRect;
+            Assert(view.CurrentOverlay != null && UiStrings.Has(view.CurrentOverlay.LegendKey), "legend string missing for " + context);
+            List<MedievalMapScreenRect> texts = view.GetVisibleTextRects();
+            for (int i = 0; i < texts.Count; i++)
+            {
+                MedievalMapScreenRect t = texts[i];
+                Assert(!string.IsNullOrEmpty(t.Text), "empty text: " + context + "/" + t.Id);
+                Assert(t.Width > 0f && t.Height > 0f, "zero-size text: " + context + "/" + t.Id);
+                Assert(t.X >= -1f && t.Y >= -1f && t.XMax <= cw + 1f && t.YMax <= ch + 1f, "text out of screen: " + context + "/" + t.Id + "=" + t.X + "," + t.Y + "," + t.Width + "," + t.Height);
+                for (int j = i + 1; j < texts.Count; j++)
+                {
+                    Assert(!t.Overlaps(texts[j], 0.5f), "text overlap: " + context + " " + t.Id + " vs " + texts[j].Id);
+                }
+            }
+            List<MedievalMapScreenRect> labels = view.GetVisibleDistrictLabelRects();
+            int expectedLabels = view.MapCamera.IsDistrictView ? 1 : 8;
+            Assert(labels.Count == expectedLabels, "label count mismatch: " + context + " got " + labels.Count);
+            for (int i = 0; i < labels.Count; i++)
+            {
+                MedievalMapScreenRect l = labels[i];
+                Assert(l.X >= map.X - 1f && l.Y >= map.Y - 1f && l.XMax <= map.XMax + 1f && l.YMax <= map.YMax + 1f, "district label outside map area: " + context + "/" + l.Id);
+                Assert(!l.Overlaps(top, 0.5f) && !l.Overlaps(bottom, 0.5f), "district label overlaps panel: " + context + "/" + l.Id);
+                for (int j = i + 1; j < labels.Count; j++) Assert(!l.Overlaps(labels[j], 0.5f), "district labels overlap: " + context);
+            }
+            List<MedievalMapScreenRect> controls = view.GetControlRects();
+            Assert(controls.Count == 18, "expected 18 map controls, got " + controls.Count + " at " + context);
+            for (int i = 0; i < controls.Count; i++)
+            {
+                MedievalMapScreenRect c = controls[i];
+                Assert(c.Width >= 44f && c.Height >= 44f, "control too small: " + context + "/" + c.Id + " " + c.Width + "x" + c.Height);
+                Assert(c.X >= bottom.X - 1f && c.Y >= bottom.Y - 1f && c.XMax <= bottom.XMax + 1f && c.YMax <= bottom.YMax + 1f, "control outside panel: " + context + "/" + c.Id);
+                Assert(c.X >= -1f && c.Y >= -1f && c.XMax <= cw + 1f && c.YMax <= ch + 1f, "control outside screen: " + context + "/" + c.Id);
+                for (int j = i + 1; j < controls.Count; j++) Assert(!c.Overlaps(controls[j], 0.5f), "controls overlap: " + context + " " + c.Id + " vs " + controls[j].Id);
+            }
+        }
+
+        private static void Labels_FitAtAllApprovedTextScales()
+        {
+            MedievalCoreData data = LoadData();
+            MedievalState state = InitialState(data);
+            MedievalMapSnapshot snapshot = MedievalMapLayers.CaptureSnapshot(state);
+            string[] locales = { "ja", "en" };
+            string[] districtIds = { "city", "market" };
+            string[] modeList = { "city", "castle", "market", "artisan", "residential", "riverside", "temple", "farm", "outer" };
+            MedievalMapView view = NewView();
+            int checkedCombos = 0, screenshots = 0;
+            try
+            {
+                view.ShowSnapshot(snapshot);
+                for (int li = 0; li < locales.Length; li++)
+                {
+                    UiSettings.Locale = locales[li];
+                    for (int si = 0; si < 3; si++)
+                    {
+                        UiSettings.TextScaleIndex = si;
+                        for (int layer = 0; layer < 5; layer++)
+                        {
+                            view.SetLayer((MedievalMapLayer)layer);
+                            for (int mi = 0; mi < modeList.Length; mi++)
+                            {
+                                string mode = modeList[mi];
+                                if (mode == "city") view.ShowCity();
+                                else Assert(view.SelectDistrict(mode), "select district failed: " + mode);
+                                view.RefreshSettings();
+                                string context = locales[li] + "/scale" + si + "/" + ((MedievalMapLayer)layer) + "/" + mode;
+                                CheckFit(view, context);
+                                checkedCombos++;
+                                if (mi == 0 || mi == 2)
+                                {
+                                    string path = Path.Combine(OutDir, "fit_" + mode + "_" + ((MedievalMapLayer)layer).ToString().ToLowerInvariant()
+                                        + "_" + locales[li] + "_scale" + si.ToString(CultureInfo.InvariantCulture) + ".png");
+                                    CaptureView(view, path, 1280, 720);
+                                    Assert(new FileInfo(path).Length > 10000, "fit screenshot too small: " + path);
+                                    screenshots++;
+                                }
+                            }
+                        }
+                    }
+                }
+                // reduced motion is inherited and does not break the layout
+                UiSettings.Locale = "ja";
+                UiSettings.TextScaleIndex = 2;
+                UiSettings.ReduceMotion = true;
+                view.ShowCity();
+                view.SetLayer(MedievalMapLayer.Risk);
+                view.RefreshSettings();
+                CheckFit(view, "reduced-motion/ja/scale2/risk/city");
+                UiSettings.ReduceMotion = false;
+                Note("b6.labels", "checkedCombos=" + checkedCombos + ";screenshots=" + screenshots + ";saved=" + OutDir);
+            }
+            finally
+            {
+                DestroyView(view);
+            }
+        }
+
+        private static void LegacyMap_RemainsUnchanged()
+        {
+            string baseUi = Path.Combine(RepoRoot, "unity", "StatuteCity", "Assets", "StatuteCity", "Scripts", "Ui");
+            Assert(FileSha256(Path.Combine(baseUi, "MapDiorama.cs")) == "888f13c3a080f34f0b2c886979cc1bc47ac59a3f18a2181602e5c1e9d890f3e9", "MapDiorama.cs changed");
+            Assert(FileSha256(Path.Combine(baseUi, "DioramaLayout.cs")) == "8c20f8903e7a76d0e514bc41e53fd9650b316cec7915e0f2f59a55eaa15ded36", "DioramaLayout.cs changed");
+            Assert(FileSha256(Path.Combine(baseUi, "DioramaArt.cs")) == "1760f0d7901dc23d7c407089c4e7f33d7f22b366eb8a6da5d96f46fc39d72c50", "DioramaArt.cs changed");
+            Assert(FileSha256(Path.Combine(baseUi, "DioramaGlyphs.cs")) == "7c018f9c6c83aad631d9bfda550be37836b4a4bcb4136e3202fb9ea12a512540", "DioramaGlyphs.cs changed");
+            Assert(FileSha256(Path.Combine(baseUi, "DioramaPrng.cs")) == "65823312ed90e0ca16d11d4ce69fe27797c73ebeb9b4a9dbaacbcc3efd0422c5", "DioramaPrng.cs changed");
+            Assert(FileSha256(Path.Combine(baseUi, "DeskView.cs")) == "f8968d90f4accce87065a6495dd49e6d12847797760f672ffd6d51017b587527", "DeskView.cs changed");
+            Assert(FileSha256(Path.Combine(baseUi, "UiSettings.cs")) == "9b6086dd8f90e7f26cedb6de0e94f540ec76207b1789b1d55ebab84c0468730c", "UiSettings.cs changed");
+            string bootstrap = Path.Combine(RepoRoot, "unity", "StatuteCity", "Assets", "StatuteCity", "Scripts", "BridgeBootstrap.cs");
+            Assert(FileSha256(bootstrap) == "ddad1be59ac290c89ce19a9dd7d03925fd4f99785fc9bf2f4f98727c93dc743f", "BridgeBootstrap.cs changed");
+            string bootstrapText = File.ReadAllText(bootstrap, new UTF8Encoding(false));
+            string deskText = File.ReadAllText(Path.Combine(baseUi, "DeskView.cs"), new UTF8Encoding(false));
+            Assert(bootstrapText.IndexOf("Medieval", StringComparison.Ordinal) < 0, "BridgeBootstrap must not register the medieval map");
+            Assert(deskText.IndexOf("Medieval", StringComparison.Ordinal) < 0, "DeskView must not register the medieval map");
+            Assert(UiSettings.DefaultLocale == "en", "default locale rule changed");
+            Note("b6.legacy", "legacy files and default locale unchanged");
         }
 
         private static void WriteReport(List<CheckResult> results)

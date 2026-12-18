@@ -84,6 +84,10 @@ namespace StatuteCity.Game.Ui
         private string _locale;
         private float _appliedTextScale = -1f;
         private MedievalMapOverlay _currentOverlay;
+        private MedievalMapScreenRect _topRect, _bottomRect, _mapAreaRect, _titleRect, _legendRect;
+        private readonly MedievalMapScreenRect[] _labelRects = new MedievalMapScreenRect[MedievalMapLayout.DistrictIds.Length];
+        private readonly bool[] _labelActive = new bool[MedievalMapLayout.DistrictIds.Length];
+        private readonly MedievalMapScreenRect[] _buttonRects = new MedievalMapScreenRect[18];
         private MeshRenderer _overlayRenderer;
         private Mesh _overlayMesh;
         private Material[] _overlayMaterials;
@@ -492,14 +496,21 @@ namespace StatuteCity.Game.Ui
             _topPanel.Root.gameObject.SetActive(true);
             UiFactory.Place(_titleText.rectTransform, 0f, 0f, contentW, titleH);
             UiFactory.Place(_legendText.rectTransform, 0f, titleH + 2f, contentW, legendH);
+            _topRect = new MedievalMapScreenRect { Id = "topPanel", X = margin, Y = 8f, Width = panelW, Height = topH };
+            _titleRect = new MedievalMapScreenRect { Id = "text:MapTitle", Text = _titleText.text, X = margin + padX, Y = 8f + padY, Width = contentW, Height = titleH };
+            _legendRect = new MedievalMapScreenRect { Id = "text:MapLegend", Text = _legendText.text, X = margin + padX, Y = 8f + padY + titleH + 2f, Width = contentW, Height = legendH };
 
             // bottom panel: two rows of 48-unit touch controls
             float rowH = 48f, gap = 4f;
             float bottomPad = 6f;
             float bottomH = bottomPad * 2f + rowH * 2f + gap;
             float bottomY = ch - 8f - bottomH;
+            _mapAreaRect = new MedievalMapScreenRect { Id = "mapArea", X = margin, Y = 8f + topH + 6f, Width = panelW, Height = Mathf.Max(1f, ch - (8f + topH + 6f) - (bottomH + 8f + 6f)) };
             UiFactory.Place(_bottomPanel.Root, margin, bottomY, panelW, bottomH);
             _bottomPanel.Root.gameObject.SetActive(true);
+            _bottomRect = new MedievalMapScreenRect { Id = "bottomPanel", X = margin, Y = bottomY, Width = panelW, Height = bottomH };
+            float contentLeft = margin + padX;
+            float contentTop = bottomY + bottomPad;
             float bContentW = panelW - 20f;
             float row1W = bContentW;
             float row2W = bContentW;
@@ -528,11 +539,13 @@ namespace StatuteCity.Game.Ui
             for (int i = 0; i < 4; i++)
             {
                 UiFactory.Place(_cameraButtons[i].GetComponent<RectTransform>(), x, 0f, widths[i], rowH);
+                _buttonRects[9 + i] = new MedievalMapScreenRect { Id = "button:" + _cameraButtons[i].gameObject.name, X = contentLeft + x, Y = contentTop, Width = widths[i], Height = rowH };
                 x += widths[i] + gap;
             }
             for (int i = 0; i < 5; i++)
             {
                 UiFactory.Place(_layerButtons[i].GetComponent<RectTransform>(), x, 0f, widths[4 + i], rowH);
+                _buttonRects[13 + i] = new MedievalMapScreenRect { Id = "button:" + _layerButtons[i].gameObject.name, X = contentLeft + x, Y = contentTop, Width = widths[4 + i], Height = rowH };
                 x += widths[4 + i] + gap;
             }
 
@@ -557,10 +570,12 @@ namespace StatuteCity.Game.Ui
             x = 0f;
             float row2Y = rowH + gap;
             UiFactory.Place(_cityButton.GetComponent<RectTransform>(), x, row2Y, dWidths[0], rowH);
+            _buttonRects[0] = new MedievalMapScreenRect { Id = "button:CityButton", X = contentLeft + x, Y = contentTop + row2Y, Width = dWidths[0], Height = rowH };
             x += dWidths[0] + gap;
             for (int i = 0; i < 8; i++)
             {
                 UiFactory.Place(_districtButtonControls[i].GetComponent<RectTransform>(), x, row2Y, dWidths[i + 1], rowH);
+                _buttonRects[1 + i] = new MedievalMapScreenRect { Id = "button:" + _districtButtonControls[i].gameObject.name, X = contentLeft + x, Y = contentTop + row2Y, Width = dWidths[i + 1], Height = rowH };
                 x += dWidths[i + 1] + gap;
             }
             UpdateButtonHighlight();
@@ -592,35 +607,9 @@ namespace StatuteCity.Game.Ui
         public float CanvasWidth { get { return UiMetrics.ScreenWidth / Mathf.Max(1f, UiMetrics.Scale); } }
         public float CanvasHeight { get { return UiMetrics.ScreenHeight / Mathf.Max(1f, UiMetrics.Scale); } }
 
-        public MedievalMapScreenRect MapAreaRect
-        {
-            get
-            {
-                float cw = CanvasWidth, ch = CanvasHeight;
-                float top = 8f + _topPanel.Root.rect.height + 6f;
-                float bottom = _bottomPanel.Root.rect.height + 8f + 6f;
-                return new MedievalMapScreenRect { Id = "mapArea", X = 12f, Y = top, Width = cw - 24f, Height = Mathf.Max(1f, ch - top - bottom) };
-            }
-        }
-
-        public MedievalMapScreenRect TopPanelRect
-        {
-            get
-            {
-                float cw = CanvasWidth;
-                return new MedievalMapScreenRect { Id = "topPanel", X = 12f, Y = 8f, Width = cw - 24f, Height = _topPanel.Root.rect.height };
-            }
-        }
-
-        public MedievalMapScreenRect BottomPanelRect
-        {
-            get
-            {
-                float cw = CanvasWidth, ch = CanvasHeight;
-                float h = _bottomPanel.Root.rect.height;
-                return new MedievalMapScreenRect { Id = "bottomPanel", X = 12f, Y = ch - 8f - h, Width = cw - 24f, Height = h };
-            }
-        }
+        public MedievalMapScreenRect MapAreaRect { get { return _mapAreaRect; } }
+        public MedievalMapScreenRect TopPanelRect { get { return _topRect; } }
+        public MedievalMapScreenRect BottomPanelRect { get { return _bottomRect; } }
 
         private static float FontHeight(TMP_Text t)
         {
@@ -667,6 +656,18 @@ namespace StatuteCity.Game.Ui
                 rt.pivot = new Vector2(0f, 1f);
                 rt.anchoredPosition = new Vector2(x, -y);
                 rt.sizeDelta = new Vector2(prefW, prefH);
+                _labelActive[i] = true;
+                _labelRects[i] = new MedievalMapScreenRect { Id = "label:" + id, Text = label.text, X = x, Y = y, Width = prefW, Height = prefH };
+            }
+            for (int i = 0; i < _districtLabels.Length; i++)
+            {
+                string id = MedievalMapLayout.DistrictIds[i];
+                bool active = !districtView || string.Equals(_mapCamera.SelectedDistrictId, id, StringComparison.Ordinal);
+                if (!active)
+                {
+                    _labelActive[i] = false;
+                    _labelRects[i] = new MedievalMapScreenRect { Id = "label:" + id };
+                }
             }
         }
 
@@ -693,10 +694,9 @@ namespace StatuteCity.Game.Ui
                 bool any = false;
                 for (int i = 0; i < 4; i++)
                 {
-                    Vector3 local = _canvas.transform.InverseTransformPoint(corners[i]);
-                    // canvas local coordinates have their origin at the canvas pivot (centre); convert to top-left canvas units
-                    float x = local.x + cw * 0.5f;
-                    float y = ch * 0.5f - local.y;
+                    Vector3 vp = _camera.WorldToViewportPoint(corners[i]);
+                    float x = vp.x * cw;
+                    float y = (1f - vp.y) * ch;
                     if (!any) { minX = maxX = x; minY = maxY = y; any = true; }
                     minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x);
                     minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y);
@@ -717,9 +717,8 @@ namespace StatuteCity.Game.Ui
             var list = new List<MedievalMapScreenRect>();
             for (int i = 0; i < _districtLabels.Length; i++)
             {
-                TextMeshProUGUI label = _districtLabels[i];
-                if (label != null && label.gameObject.activeSelf)
-                    list.Add(RectOf(label.rectTransform, "label:" + MedievalMapLayout.DistrictIds[i], label.text));
+                if (_labelActive[i] && _districtLabels[i] != null && _districtLabels[i].gameObject.activeSelf)
+                    list.Add(_labelRects[i]);
             }
             return list;
         }
@@ -727,14 +726,42 @@ namespace StatuteCity.Game.Ui
         public List<MedievalMapScreenRect> GetVisibleTextRects()
         {
             var list = new List<MedievalMapScreenRect>();
+            if (_topRect.Width > 0f && !string.IsNullOrEmpty(_titleText.text)) list.Add(_titleRect);
+            if (_topRect.Width > 0f && !string.IsNullOrEmpty(_legendText.text)) list.Add(_legendRect);
+            for (int i = 0; i < _districtLabels.Length; i++)
+            {
+                if (_labelActive[i] && _districtLabels[i] != null && _districtLabels[i].gameObject.activeSelf) list.Add(_labelRects[i]);
+            }
             for (int i = 0; i < _allTexts.Count; i++)
             {
                 TextMeshProUGUI t = _allTexts[i];
                 if (t == null || !t.gameObject.activeInHierarchy) continue;
+                if (ReferenceEquals(t, _titleText) || ReferenceEquals(t, _legendText)) continue;
+                if (Array.IndexOf(_districtLabels, t) >= 0) continue;
                 if (string.IsNullOrEmpty(t.text)) continue;
-                list.Add(RectOf(t.rectTransform, "text:" + t.gameObject.name, t.text));
+                int bi = -1;
+                for (int b = 0; b < _allButtons.Count; b++)
+                {
+                    if (_allButtons[b] != null && _allButtons[b].gameObject.activeInHierarchy && IsChildOf(t.transform, _allButtons[b].transform)) { bi = b; break; }
+                }
+                if (bi >= 0)
+                {
+                    MedievalMapScreenRect br = _buttonRects[bi];
+                    list.Add(new MedievalMapScreenRect { Id = "text:" + t.gameObject.name, Text = t.text, X = br.X + 4f, Y = br.Y + 4f, Width = Mathf.Max(1f, br.Width - 8f), Height = Mathf.Max(1f, br.Height - 8f) });
+                }
             }
             return list;
+        }
+
+        private static bool IsChildOf(Transform child, Transform parent)
+        {
+            Transform t = child;
+            while (t != null)
+            {
+                if (ReferenceEquals(t, parent)) return true;
+                t = t.parent;
+            }
+            return false;
         }
 
         public List<MedievalMapScreenRect> GetControlRects()
@@ -744,7 +771,7 @@ namespace StatuteCity.Game.Ui
             {
                 Button b = _allButtons[i];
                 if (b == null || !b.gameObject.activeInHierarchy) continue;
-                list.Add(RectOf(b.GetComponent<RectTransform>(), "button:" + b.gameObject.name, ""));
+                list.Add(_buttonRects[i]);
             }
             return list;
         }
