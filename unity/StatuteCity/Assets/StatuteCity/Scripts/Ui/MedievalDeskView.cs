@@ -21,7 +21,6 @@ namespace StatuteCity.Game.Ui
         private const int OverlayLayer = 31;
 
         private MedievalBridgeSession _session;
-        private SlmService _service;
         private MedievalSlmPanel _slm;
         private MedievalMapView _map;
         private MedievalDocumentPanel _documents;
@@ -33,6 +32,9 @@ namespace StatuteCity.Game.Ui
         private RectTransform _safe;
         private CanvasScaler _scaler;
         private TextMeshProUGUI _hudTurn;
+        private UnityEngine.UI.Button _settingsButton;
+        private TextMeshProUGUI _settingsButtonText;
+        private UnityEngine.UI.Image _modalBlocker;
         private int _drawnRevision = -1;
         private float _appliedScale = -1f;
         private string _appliedLocale;
@@ -59,15 +61,20 @@ namespace StatuteCity.Game.Ui
             }
         }
 
-        public void Bind(MedievalBridgeSession session, SlmService service, MedievalSlmPanel slm)
+        public void Bind(MedievalBridgeSession session, MedievalSlmPanel slm)
         {
             _session = session;
-            _service = service;
             _slm = slm;
             _drawnRevision = -1;
             if (!_built) Build();
-            if (_slm != null) _slm.Bind(session, service, null);
             RefreshFromSession();
+            SyncModal();
+        }
+
+        /// <summary>Compatibility overload. The panel is already bound by its owner; this method never re-binds it.</summary>
+        public void Bind(MedievalBridgeSession session, SlmService service, MedievalSlmPanel slm)
+        {
+            Bind(session, slm);
         }
 
         private void EnsureVirtualScreen()
@@ -158,6 +165,15 @@ namespace StatuteCity.Game.Ui
             _documents = new MedievalDocumentPanel(_safe, _session == null ? null : _session.Data, SubmitStatutes, CurrentTurn);
             _newspaper = new MedievalNewspaperPanel(_safe);
             _ledger = new MedievalLedgerPanel(_safe);
+
+            _modalBlocker = UiFactory.Image("MedievalModalBlocker", _safe, new Color(0f, 0f, 0f, 0.35f));
+            _modalBlocker.raycastTarget = true;
+            UiFactory.Stretch(_modalBlocker.rectTransform);
+            _modalBlocker.gameObject.SetActive(false);
+
+            _settingsButton = UiFactory.Button("MedievalSettingsButton", _safe, "", UiFonts.SansMedium, 13f, UiTheme.Ink,
+                UiTheme.WithAlpha(UiTheme.Paper, 0.85f), OnSettingsClicked, out _settingsButtonText);
+            _settingsButtonText.text = UiStrings.T("btn.settings");
             LayoutPanels();
             UiSettings.Changed += OnSettingsChanged;
         }
@@ -196,6 +212,18 @@ namespace StatuteCity.Game.Ui
             UiFactory.Place(_documents.Paper.Root, margin, top, colW, colH);
             UiFactory.Place(_newspaper.Paper.Root, cw - margin - colW, top, colW, colH);
             UiFactory.Place(_ledger.Paper.Root, margin + colW + margin, top, colW, Mathf.Min(360f, colH));
+            if (_settingsButton != null) UiFactory.Place(_settingsButton.GetComponent<RectTransform>(), cw - margin - 120f, 8f, 120f, 44f);
+        }
+
+        private void OnSettingsClicked()
+        {
+            if (_slm != null) _slm.ToggleSettings();
+            SyncModal();
+        }
+
+        private void SyncModal()
+        {
+            if (_modalBlocker != null) _modalBlocker.gameObject.SetActive(_slm != null && _slm.SettingsOpen);
         }
 
         private void RefreshFromSession()
@@ -235,6 +263,7 @@ namespace StatuteCity.Game.Ui
             }
             if (_appliedLocale != UiSettings.Locale || !Mathf.Approximately(_appliedScale, UiSettings.TextScale)) ApplySettings();
             _ledger.RefreshVisibility();
+            SyncModal();
         }
 
         private void OnSettingsChanged()
@@ -261,7 +290,9 @@ namespace StatuteCity.Game.Ui
             if (_documents != null) { _documents.ApplyLocale(); _documents.ApplyTextScale(); }
             if (_newspaper != null) { _newspaper.ApplyLocale(); _newspaper.ApplyTextScale(); }
             if (_ledger != null) { _ledger.ApplyLocale(); _ledger.ApplyTextScale(); _ledger.RefreshVisibility(); }
+            if (_settingsButtonText != null) _settingsButtonText.text = UiStrings.T("btn.settings");
             LayoutPanels();
+            SyncModal();
             if (_safe != null)
             {
                 float cw = _safe.rect.width;

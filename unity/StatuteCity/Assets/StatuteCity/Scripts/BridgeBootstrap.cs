@@ -210,12 +210,14 @@ namespace StatuteCity.Game
                 var engine = new MedievalEngine(data.Value);
                 var session = new MedievalBridgeSession(engine, options.InitialSeed, data.Value);
                 var service = new SlmService(options.SlmProvider ?? template, template, options.SlmTimeoutMs);
-                view.Bind(session, service, panel);
+                panel.Bind(session, service, slmProvider);
+                view.Bind(session, panel);
                 return;
             }
             _medievalServer = new MedievalBridgeServer(data.Value, options);
             _medievalServer.Log.LineWritten += line => Debug.Log("[StatuteCity.MedievalBridge] " + line);
-            view.Bind(_medievalServer.Session, _medievalServer.Slm, panel);
+            panel.Bind(_medievalServer.Session, _medievalServer.Slm, slmProvider);
+            view.Bind(_medievalServer.Session, panel);
             var started = _medievalServer.Start(dispatcher, new UnityScreenshotProvider(dispatcher, () => view.Cameras));
             if (!started.IsOk)
             {

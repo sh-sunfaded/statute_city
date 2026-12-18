@@ -51,6 +51,7 @@ namespace StatuteCity.EditorTools
                 RunCheck("Strings_HaveMatchingJaAndEnKeys", Strings_HaveMatchingJaAndEnKeys);
                 RunCheck("MedievalDesk_LocalizedScreenshots", MedievalDesk_LocalizedScreenshots);
                 RunCheck("MedievalDesk_D11LineRulesAndCounter", MedievalDesk_D11LineRulesAndCounter);
+                RunCheck("MedievalDesk_SettingsAndProvider", MedievalDesk_SettingsAndProvider);
             }
             finally
             {
@@ -127,8 +128,10 @@ namespace StatuteCity.EditorTools
             var go = new GameObject("MedievalDeskSelfCheckView");
             var panelGo = new GameObject("MedievalSlmCheckPanel");
             var slmPanel = panelGo.AddComponent<MedievalSlmPanel>();
+            var provider = new SwitchableGeminiProvider(() => "", null, null, template, 2000);
+            slmPanel.Bind(session, service, provider);
             var view = go.AddComponent<MedievalDeskView>();
-            view.Bind(session, service, slmPanel);
+            view.Bind(session, slmPanel);
             return view;
         }
 
@@ -361,6 +364,59 @@ namespace StatuteCity.EditorTools
             {
                 UiSettings.Locale = savedLocale;
                 UiSettings.TextScaleIndex = savedScale;
+            }
+        }
+
+        private static UnityEngine.UI.Button FindButton(GameObject root, string name)
+        {
+            foreach (UnityEngine.UI.Button b in root.GetComponentsInChildren<UnityEngine.UI.Button>(true))
+            {
+                if (string.Equals(b.gameObject.name, name, StringComparison.Ordinal)) return b;
+            }
+            return null;
+        }
+
+        private static void MedievalDesk_SettingsAndProvider()
+        {
+            var data = LoadProductionData();
+            var engine = new MedievalEngine(data);
+            var session = new MedievalBridgeSession(engine, 77, data);
+            var template = new MedievalTemplateSlmProvider(data);
+            var service = new SlmService(template, template, 2000);
+            string dummyKey = "";
+            var dummy = new SwitchableGeminiProvider(() => dummyKey, null, null, template, 2000);
+            var panelGo = new GameObject("T4Panel");
+            var panel = panelGo.AddComponent<MedievalSlmPanel>();
+            panel.Bind(session, service, dummy);
+            Assert(!panel.HasKey, "empty dummy key must report key unset");
+            dummyKey = "dummy-key-for-has-key-check";
+            Assert(panel.HasKey, "non-empty dummy key must report key set");
+            dummyKey = "";
+
+            var viewGo = new GameObject("T4Desk");
+            var view = viewGo.AddComponent<MedievalDeskView>();
+            try
+            {
+                view.Bind(session, panel);
+                FieldInfo providerField = typeof(MedievalSlmPanel).GetField("_provider", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert(providerField != null, "SlmPanel provider field missing");
+                object bound = providerField.GetValue(panel);
+                Assert(ReferenceEquals(bound, dummy), "desk Bind replaced the panel provider with null or another instance");
+                UnityEngine.UI.Button settings = FindButton(view.gameObject, "MedievalSettingsButton");
+                Assert(settings != null, "Settings button missing from the medieval desk hierarchy");
+                Assert(!panel.SettingsOpen, "settings must start closed");
+                settings.onClick.Invoke();
+                Assert(panel.SettingsOpen, "Settings button did not open settings");
+                Transform blocker = view.transform.Find("MedievalDeskCanvas/SafeArea/MedievalModalBlocker");
+                Assert(blocker != null && blocker.gameObject.activeSelf, "modal blocker did not activate with settings");
+                settings.onClick.Invoke();
+                Assert(!panel.SettingsOpen, "Settings button did not close settings");
+                Assert(blocker == null || !blocker.gameObject.activeSelf, "modal blocker did not deactivate with settings");
+            }
+            finally
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(viewGo); else UnityEngine.Object.DestroyImmediate(viewGo);
+                if (Application.isPlaying) UnityEngine.Object.Destroy(panelGo); else UnityEngine.Object.DestroyImmediate(panelGo);
             }
         }
 

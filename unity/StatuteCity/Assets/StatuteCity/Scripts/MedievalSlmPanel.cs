@@ -114,6 +114,12 @@ namespace StatuteCity.Game
 
         public bool SettingsOpen { get { return _open; } }
 
+        /// <summary>True when the bound provider would call the model; used by the settings label and self-checks.</summary>
+        public bool HasKey
+        {
+            get { return _provider != null && _provider.HasKey; }
+        }
+
         public void ToggleSettings()
         {
             _open = !_open;
@@ -151,7 +157,7 @@ namespace StatuteCity.Game
             }
             if (GUILayout.Button(UiStrings.T("settings.close"), _button, GUILayout.Height(40f))) { _open = false; _keyInput = ""; }
             GUILayout.EndHorizontal();
-            GUILayout.Label(UiStrings.T("settings.key_label") + (_provider != null && _provider.HasKey ? UiStrings.T("settings.key_set") : UiStrings.T("settings.key_unset")), _label);
+            GUILayout.Label(UiStrings.T("settings.key_label") + (HasKey ? UiStrings.T("settings.key_set") : UiStrings.T("settings.key_unset")), _label);
             if (_status.Length > 0) GUILayout.Label(_status, _label);
             DrawDisplaySettings();
             GUILayout.EndArea();
