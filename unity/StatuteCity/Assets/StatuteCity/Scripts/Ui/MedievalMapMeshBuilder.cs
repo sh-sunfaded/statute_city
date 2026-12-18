@@ -548,6 +548,13 @@ namespace StatuteCity.Game.Ui
             return result;
         }
 
+        /// <summary>Builds the layer overlay mesh (stub until task B4).</summary>
+        public static void BuildOverlayMesh(MedievalMapSnapshot snapshot, MedievalMapOverlay overlay, Mesh mesh, out Material[] materials)
+        {
+            if (mesh != null) mesh.Clear();
+            materials = new[] { OpaqueMaterials[0] };
+        }
+
         private static float FamilyFootprintWidth(string family, string type)
         {
             switch (type)

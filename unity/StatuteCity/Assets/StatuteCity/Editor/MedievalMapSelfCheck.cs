@@ -56,6 +56,9 @@ namespace StatuteCity.EditorTools
             RunCheck(results, "MeshBuilder_CombinesByDistrictAndMaterial", MeshBuilder_CombinesByDistrictAndMaterial);
             RunCheck(results, "InitialAndMaximumMaps_ReportObjectCounts", InitialAndMaximumMaps_ReportObjectCounts);
             RunCheck(results, "CityScreenshot_ContainsApprovedBuildingTypes", CityScreenshot_ContainsApprovedBuildingTypes);
+            RunCheck(results, "Camera_ClampsPanZoomAndRotation", Camera_ClampsPanZoomAndRotation);
+            RunCheck(results, "DistrictSelection_DoesNotChangeStateHash", DistrictSelection_DoesNotChangeStateHash);
+            RunCheck(results, "CityAndDistrictScreenshots_AreDistinct", CityAndDistrictScreenshots_AreDistinct);
             WriteReport(results);
             int failures = 0;
             for (int i = 0; i < results.Count; i++) if (!results[i].Passed) failures++;
@@ -539,6 +542,157 @@ namespace StatuteCity.EditorTools
                 }
                 sb.Append("  ]\n}\n");
                 File.WriteAllText(Path.Combine(OutDir, "building-types.json"), sb.ToString(), new UTF8Encoding(false));
+            }
+            finally
+            {
+                DestroyView(view);
+            }
+        }
+
+        private static void Camera_ClampsPanZoomAndRotation()
+        {
+            MedievalCoreData data = LoadData();
+            MedievalState state = InitialState(data);
+            MedievalMapSnapshot snapshot = MedievalMapLayers.CaptureSnapshot(state);
+            MedievalMapView view = NewView();
+            try
+            {
+                view.ShowSnapshot(snapshot);
+                view.ShowCity();
+                MedievalMapCamera cam = view.MapCamera;
+                Assert(!cam.IsDistrictView, "expected city view");
+                Assert(cam.OrthographicSize == MedievalMapLayout.CityOrthoSize, "city ortho size mismatch");
+                Assert(cam.YawDeg == MedievalMapLayout.CityYawDeg && cam.PitchDeg == MedievalMapLayout.CityPitchDeg, "city rotation mismatch");
+                Assert(view.Camera.orthographic && view.Camera.orthographicSize == cam.OrthographicSize, "camera not synced");
+
+                view.Pan(100000f, -100000f);
+                MedievalMapBounds cb = MedievalMapLayout.CityBounds;
+                Assert(cam.FocusX >= cb.MinX && cam.FocusX <= cb.MaxX && cam.FocusZ >= cb.MinZ && cam.FocusZ <= cb.MaxZ, "pan escaped city bounds");
+                view.Pan(-200000f, 200000f);
+                Assert(cam.FocusX >= cb.MinX && cam.FocusX <= cb.MaxX && cam.FocusZ >= cb.MinZ && cam.FocusZ <= cb.MaxZ, "pan escaped city bounds (negative)");
+                view.Zoom(-100000f);
+                Assert(cam.OrthographicSize == MedievalMapCamera.MinOrthoSize && view.Camera.orthographicSize == MedievalMapCamera.MinOrthoSize, "zoom in clamp failed");
+                view.Zoom(100000f);
+                Assert(cam.OrthographicSize == MedievalMapCamera.MaxOrthoSize, "zoom out clamp failed");
+                view.Rotate(10000f, 10000f);
+                Assert(cam.YawDeg == MedievalMapCamera.MaxYawDeg && cam.PitchDeg == MedievalMapCamera.MaxPitchDeg, "rotation max clamp failed");
+                view.Rotate(-20000f, -20000f);
+                Assert(cam.YawDeg == MedievalMapCamera.MinYawDeg && cam.PitchDeg == MedievalMapCamera.MinPitchDeg, "rotation min clamp failed");
+
+                Assert(view.SelectDistrict("market"), "select district failed");
+                Assert(cam.IsDistrictView && cam.SelectedDistrictId == "market", "district mode not set");
+                MedievalMapBounds db = MedievalMapLayout.DistrictBounds("market");
+                Assert(cam.FocusX >= db.MinX && cam.FocusX <= db.MaxX && cam.FocusZ >= db.MinZ && cam.FocusZ <= db.MaxZ, "district focus outside bounds");
+                view.Pan(100000f, 100000f);
+                Assert(cam.FocusX >= db.MinX && cam.FocusX <= db.MaxX && cam.FocusZ >= db.MinZ && cam.FocusZ <= db.MaxZ, "pan escaped district bounds");
+                view.Zoom(-100000f);
+                Assert(cam.OrthographicSize >= MedievalMapCamera.MinOrthoSize, "district zoom below min");
+                Vector3 pos = view.Camera.transform.position;
+                Assert(!float.IsNaN(pos.x) && !float.IsNaN(pos.y) && !float.IsNaN(pos.z), "camera position is invalid");
+                view.ShowCity();
+                Assert(!cam.IsDistrictView && cam.FocusX == 0f && cam.FocusZ == 0f && cam.OrthographicSize == MedievalMapLayout.CityOrthoSize, "city reset failed");
+                Note("b3.camera", "city=" + cb.MinX.ToString("0.##", CultureInfo.InvariantCulture) + ".." + cb.MaxX.ToString("0.##", CultureInfo.InvariantCulture)
+                    + " yaw=" + MedievalMapCamera.MinYawDeg.ToString(CultureInfo.InvariantCulture) + ".." + MedievalMapCamera.MaxYawDeg.ToString(CultureInfo.InvariantCulture)
+                    + " pitch=" + MedievalMapCamera.MinPitchDeg.ToString(CultureInfo.InvariantCulture) + ".." + MedievalMapCamera.MaxPitchDeg.ToString(CultureInfo.InvariantCulture)
+                    + " ortho=" + MedievalMapCamera.MinOrthoSize.ToString(CultureInfo.InvariantCulture) + ".." + MedievalMapCamera.MaxOrthoSize.ToString(CultureInfo.InvariantCulture));
+            }
+            finally
+            {
+                DestroyView(view);
+            }
+        }
+
+        private static void DistrictSelection_DoesNotChangeStateHash()
+        {
+            MedievalCoreData data = LoadData();
+            MedievalState state = InitialState(data);
+            string hashBefore = MedievalStateSerializer.Hash(state);
+            MedievalMapSnapshot snapshot = MedievalMapLayers.CaptureSnapshot(state);
+            string snapBefore = MedievalMapLayers.DescribeSnapshot(snapshot);
+            MedievalMapView view = NewView();
+            try
+            {
+                view.ShowSnapshot(snapshot);
+                view.ShowCity();
+                Assert(view.GetVisibleDistrictLabelIds().Count == 8, "city view should show 8 district labels");
+                view.SelectDistrict("riverside");
+                Assert(view.GetVisibleDistrictLabelIds().Count == 1, "district view should show only the selected label");
+                Assert(view.GetVisibleDistrictLabelIds()[0] == "riverside", "selected label id mismatch");
+                view.Pan(95f, -40f);
+                view.Zoom(-18f);
+                view.Rotate(11f, -6f);
+                view.SelectDistrict("castle");
+                view.ShowCity();
+                view.Pan(-50000f, 50000f);
+                string hashAfter = MedievalStateSerializer.Hash(state);
+                Assert(hashBefore == hashAfter, "camera operations changed the core state hash");
+                Assert(snapBefore == MedievalMapLayers.DescribeSnapshot(view.Snapshot), "camera operations changed the public snapshot");
+                Assert(snapBefore == MedievalMapLayers.DescribeSnapshot(snapshot), "camera operations mutated the original snapshot");
+                Note("b3.stateHash", hashBefore);
+            }
+            finally
+            {
+                DestroyView(view);
+            }
+        }
+
+        private static int DifferentPixels(string aPath, string bPath)
+        {
+            var a = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            var b = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            try
+            {
+                a.LoadImage(File.ReadAllBytes(aPath));
+                b.LoadImage(File.ReadAllBytes(bPath));
+                Assert(a.width == b.width && a.height == b.height, "screenshot sizes differ");
+                Color32[] pa = a.GetPixels32();
+                Color32[] pb = b.GetPixels32();
+                int diff = 0;
+                for (int i = 0; i < pa.Length; i++)
+                {
+                    if (pa[i].r != pb[i].r || pa[i].g != pb[i].g || pa[i].b != pb[i].b) diff++;
+                }
+                return diff;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(a);
+                UnityEngine.Object.DestroyImmediate(b);
+            }
+        }
+
+        private static void CityAndDistrictScreenshots_AreDistinct()
+        {
+            MedievalCoreData data = LoadData();
+            MedievalState state = InitialState(data);
+            MedievalMapSnapshot snapshot = MedievalMapLayers.CaptureSnapshot(state);
+            MedievalMapView view = NewView();
+            try
+            {
+                view.ShowSnapshot(snapshot);
+                view.ShowCity();
+                string cityPath = Path.Combine(OutDir, "city_ja.png");
+                CaptureView(view, cityPath, 1280, 720);
+                int w, h;
+                ReadPngSize(cityPath, out w, out h);
+                Assert(w == 1280 && h == 720, "city screenshot size mismatch");
+                Assert(new FileInfo(cityPath).Length > 10000, "city screenshot too small");
+
+                Assert(view.SelectDistrict("market"), "market selection failed");
+                string districtPath = Path.Combine(OutDir, "district_market_ja.png");
+                CaptureView(view, districtPath, 1280, 720);
+                ReadPngSize(districtPath, out w, out h);
+                Assert(w == 1280 && h == 720, "district screenshot size mismatch");
+                Assert(new FileInfo(districtPath).Length > 10000, "district screenshot too small");
+                int diff = DifferentPixels(cityPath, districtPath);
+                Assert(diff > 5000, "city and district screenshots are not distinct enough: " + diff);
+                // extreme camera inputs still keep the map inside the city bounds
+                view.ShowCity();
+                view.Pan(100000f, -100000f);
+                view.Zoom(100000f);
+                view.Rotate(10000f, 10000f);
+                Assert(view.MapCamera.FocusX >= MedievalMapLayout.CityBounds.MinX && view.MapCamera.FocusX <= MedievalMapLayout.CityBounds.MaxX, "extreme input escaped map");
+                Note("b3.screenshots", cityPath + ";" + districtPath + ";diffPixels=" + diff);
             }
             finally
             {

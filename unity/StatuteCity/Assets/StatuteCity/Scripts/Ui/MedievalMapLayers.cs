@@ -116,6 +116,24 @@ namespace StatuteCity.Game.Ui
         public List<MedievalRepairEventSnapshot> Repairs = new List<MedievalRepairEventSnapshot>();
     }
 
+    public sealed class MedievalOverlayMarker
+    {
+        public string Kind;
+        public string Id;
+        public string DistrictId;
+        public string SubKind;
+        public string Shape;
+        public int Value;
+        public string LabelKey;
+    }
+
+    public sealed class MedievalMapOverlay
+    {
+        public MedievalMapLayer Layer;
+        public List<MedievalOverlayMarker> Markers = new List<MedievalOverlayMarker>();
+        public string LegendKey;
+    }
+
     public static class MedievalMapLayers
     {
         public static readonly string[] ApprovedLayerNames = { "normal", "roads", "water", "landvalue", "risk" };
@@ -328,6 +346,12 @@ namespace StatuteCity.Game.Ui
                   .Append('|').Append(r.Cost.ToString(CultureInfo.InvariantCulture)).Append('|').Append(r.RestoredTo.ToString(CultureInfo.InvariantCulture)).Append('\n');
             }
             return sb.ToString();
+        }
+
+        /// <summary>Builds the information markers and legend key for one layer (stub until task B4).</summary>
+        public static MedievalMapOverlay BuildOverlay(MedievalMapSnapshot snapshot, MedievalMapLayer layer)
+        {
+            return new MedievalMapOverlay { Layer = layer };
         }
 
         public static string LayerNameKey(MedievalMapLayer layer)
