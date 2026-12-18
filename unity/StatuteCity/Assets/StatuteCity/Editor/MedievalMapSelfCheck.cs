@@ -62,6 +62,8 @@ namespace StatuteCity.EditorTools
             RunCheck(results, "Layers_ShowOnlySelectedInformation", Layers_ShowOnlySelectedInformation);
             RunCheck(results, "RiskLayer_ExcludesUninspectedValues", RiskLayer_ExcludesUninspectedValues);
             RunCheck(results, "HiddenDeteriorationAndFutureDisasters_AreNotVisible", HiddenDeteriorationAndFutureDisasters_AreNotVisible);
+            RunCheck(results, "Metrics_ReportInitialAndMaximumScene", Metrics_ReportInitialAndMaximumScene);
+            RunCheck(results, "PcScene_Meets60FpsTarget", PcScene_Meets60FpsTarget);
             WriteReport(results);
             int failures = 0;
             for (int i = 0; i < results.Count; i++) if (!results[i].Passed) failures++;
@@ -908,6 +910,138 @@ namespace StatuteCity.EditorTools
             for (int i = 0; i < texts.Count; i++) sb.Append(texts[i].Id).Append('=').Append(texts[i].Text).Append(';');
             sb.Append("|overlay=").Append(DescribeOverlay(view.CurrentOverlay));
             return sb.ToString();
+        }
+
+        private static MedievalMapMetricSample MeasureScene(MedievalMapView view, MedievalMapSnapshot snapshot, string scene)
+        {
+            UiSettings.Locale = "ja";
+            UiSettings.TextScaleIndex = 0;
+            view.ShowSnapshot(snapshot);
+            view.ShowCity();
+            view.SetLayer(MedievalMapLayer.Normal);
+            view.RefreshSettings();
+            return MedievalMapMetrics.Measure(view, scene, 30, 120, 1280, 720);
+        }
+
+        private static void WriteMetricsFile(MedievalMapMetricSample a, MedievalMapMetricSample b)
+        {
+            var sb = new StringBuilder();
+            sb.Append("{\n  \"samples\": [\n");
+            AppendMetric(sb, a, true);
+            AppendMetric(sb, b, false);
+            sb.Append("  ]\n}\n");
+            File.WriteAllText(Path.Combine(OutDir, "metrics.json"), sb.ToString(), new UTF8Encoding(false));
+        }
+
+        private static void AppendMetric(StringBuilder sb, MedievalMapMetricSample m, bool comma)
+        {
+            sb.Append("    {\n");
+            sb.Append("      \"scene\": \"").Append(Escape(m.Scene)).Append("\",\n");
+            sb.Append("      \"buildKind\": \"").Append(Escape(m.BuildKind)).Append("\",\n");
+            sb.Append("      \"unityVersion\": \"").Append(Escape(m.UnityVersion)).Append("\",\n");
+            sb.Append("      \"graphicsDevice\": \"").Append(Escape(m.GraphicsDevice)).Append("\",\n");
+            sb.Append("      \"graphicsDeviceType\": \"").Append(Escape(m.GraphicsDeviceType)).Append("\",\n");
+            sb.Append("      \"processorCount\": ").Append(m.ProcessorCount.ToString(CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"operatingSystem\": \"").Append(Escape(m.OperatingSystem)).Append("\",\n");
+            sb.Append("      \"renderWidth\": ").Append(m.RenderWidth.ToString(CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"renderHeight\": ").Append(m.RenderHeight.ToString(CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"vsync\": \"").Append(Escape(m.VSync)).Append("\",\n");
+            sb.Append("      \"targetFrameRate\": \"").Append(Escape(m.TargetFrameRate)).Append("\",\n");
+            sb.Append("      \"warmupFrames\": ").Append(m.WarmupFrames.ToString(CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"measuredFrames\": ").Append(m.MeasuredFrames.ToString(CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"cameraMode\": \"").Append(Escape(m.CameraMode)).Append("\",\n");
+            sb.Append("      \"layer\": \"").Append(Escape(m.Layer)).Append("\",\n");
+            sb.Append("      \"locale\": \"").Append(Escape(m.Locale)).Append("\",\n");
+            sb.Append("      \"textScale\": \"").Append(m.TextScale.ToString("0.##", CultureInfo.InvariantCulture)).Append("\",\n");
+            sb.Append("      \"totalGameObjects\": ").Append(m.TotalGameObjects.ToString(CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"buildingGameObjects\": ").Append(m.BuildingGameObjects.ToString(CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"rendererCount\": ").Append(m.RendererCount.ToString(CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"activeRendererCount\": ").Append(m.ActiveRendererCount.ToString(CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"buildingCount\": ").Append(m.BuildingCount.ToString(CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"nearTriangles\": ").Append(m.NearTriangles.ToString(CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"farTriangles\": ").Append(m.FarTriangles.ToString(CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"averageFrameMs\": ").Append(m.AverageFrameMs.ToString("0.0000", CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"minFrameMs\": ").Append(m.MinFrameMs.ToString("0.0000", CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"maxFrameMs\": ").Append(m.MaxFrameMs.ToString("0.0000", CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"p95FrameMs\": ").Append(m.P95FrameMs.ToString("0.0000", CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"fps\": ").Append(m.Fps.ToString("0.00", CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("      \"rawFrameMs\": [");
+            for (int i = 0; i < m.RawFrameMs.Count; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append(m.RawFrameMs[i].ToString("0.000", CultureInfo.InvariantCulture));
+            }
+            sb.Append("]\n    }").Append(comma ? "," : "").Append("\n");
+        }
+
+        private static void Metrics_ReportInitialAndMaximumScene()
+        {
+            MedievalCoreData data = LoadData();
+            MedievalState initial = InitialState(data);
+            MedievalState maximum = BuildMaximumState(data, initial);
+            MedievalMapSnapshot initialSnap = MedievalMapLayers.CaptureSnapshot(initial);
+            MedievalMapSnapshot maxSnap = MedievalMapLayers.CaptureSnapshot(maximum);
+            MedievalMapView view = NewView();
+            try
+            {
+                view.ShowSnapshot(initialSnap);
+                view.ShowCity();
+                view.SetLayer(MedievalMapLayer.Normal);
+                view.RefreshSettings();
+                Assert(!view.MapCamera.FarLod, "city view should use near meshes");
+                view.Zoom(500f);
+                Assert(view.MapCamera.FarLod, "zoomed-out view should use far LOD");
+                view.ShowCity();
+                Assert(view.SetDistrictVisible("market", false), "district hide failed");
+                Assert(!view.IsDistrictVisible("market"), "district did not hide");
+                view.SetDistrictVisible("market", true);
+                Assert(view.IsDistrictVisible("market"), "district did not restore");
+
+                MedievalMapMetricSample a = MeasureScene(view, initialSnap, "initial-240");
+                MedievalMapMetricSample b = MeasureScene(view, maxSnap, "maximum-384");
+                Assert(a.BuildingCount == 240 && b.BuildingCount == 384, "metric building counts mismatch");
+                Assert(a.BuildingGameObjects == 0 && b.BuildingGameObjects == 0, "building GameObjects must be zero");
+                Assert(a.TotalGameObjects == b.TotalGameObjects, "object count changed between initial and maximum");
+                Assert(a.FarTriangles < a.NearTriangles && b.FarTriangles < b.NearTriangles, "far meshes must be simpler");
+                Assert(a.MeasuredFrames == 120 && b.MeasuredFrames == 120 && a.RawFrameMs.Count == 120 && b.RawFrameMs.Count == 120, "frame samples missing");
+                Assert(a.AverageFrameMs > 0.0 && b.AverageFrameMs > 0.0, "frame time not measured");
+                Assert(a.RenderWidth == 1280 && a.RenderHeight == 720, "metric render size mismatch");
+                Assert(!string.IsNullOrEmpty(a.BuildKind) && a.BuildKind.IndexOf("Editor", StringComparison.Ordinal) >= 0, "build kind must record Editor");
+                WriteMetricsFile(a, b);
+                Note("b5.initial", "objects=" + a.TotalGameObjects + ";activeRenderers=" + a.ActiveRendererCount + ";avgMs=" + a.AverageFrameMs.ToString("0.000", CultureInfo.InvariantCulture)
+                    + ";p95Ms=" + a.P95FrameMs.ToString("0.000", CultureInfo.InvariantCulture) + ";fps=" + a.Fps.ToString("0.0", CultureInfo.InvariantCulture));
+                Note("b5.maximum", "objects=" + b.TotalGameObjects + ";activeRenderers=" + b.ActiveRendererCount + ";avgMs=" + b.AverageFrameMs.ToString("0.000", CultureInfo.InvariantCulture)
+                    + ";p95Ms=" + b.P95FrameMs.ToString("0.000", CultureInfo.InvariantCulture) + ";fps=" + b.Fps.ToString("0.0", CultureInfo.InvariantCulture));
+            }
+            finally
+            {
+                DestroyView(view);
+            }
+        }
+
+        private static void PcScene_Meets60FpsTarget()
+        {
+            MedievalCoreData data = LoadData();
+            MedievalState initial = InitialState(data);
+            MedievalState maximum = BuildMaximumState(data, initial);
+            MedievalMapSnapshot initialSnap = MedievalMapLayers.CaptureSnapshot(initial);
+            MedievalMapSnapshot maxSnap = MedievalMapLayers.CaptureSnapshot(maximum);
+            MedievalMapView view = NewView();
+            try
+            {
+                MedievalMapMetricSample a = MeasureScene(view, initialSnap, "initial-240");
+                MedievalMapMetricSample b = MeasureScene(view, maxSnap, "maximum-384");
+                Assert(a.Fps >= 60.0, "Editor PC initial scene below 60 fps target: " + a.Fps.ToString("0.0", CultureInfo.InvariantCulture));
+                Assert(b.Fps >= 60.0, "Editor PC maximum scene below 60 fps target: " + b.Fps.ToString("0.0", CultureInfo.InvariantCulture));
+                Assert(a.AverageFrameMs <= 1000.0 / 60.0, "initial frame time above 16.67 ms");
+                Assert(b.AverageFrameMs <= 1000.0 / 60.0, "maximum frame time above 16.67 ms");
+                Note("b5.pcTarget", "initialFps=" + a.Fps.ToString("0.0", CultureInfo.InvariantCulture) + ";maximumFps=" + b.Fps.ToString("0.0", CultureInfo.InvariantCulture)
+                    + ";mode=" + a.BuildKind + ";backend=" + a.GraphicsDeviceType + ";target=60fps;releaseMeasured=false;mobileMeasured=false");
+            }
+            finally
+            {
+                DestroyView(view);
+            }
         }
 
         private static void WriteReport(List<CheckResult> results)

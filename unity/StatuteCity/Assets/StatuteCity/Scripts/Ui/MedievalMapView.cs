@@ -87,7 +87,7 @@ namespace StatuteCity.Game.Ui
         private MeshRenderer _overlayRenderer;
         private Mesh _overlayMesh;
         private Material[] _overlayMaterials;
-        private string _overlayMeshKey = "";
+        private readonly bool[] _districtVisible = new bool[MedievalMapLayout.DistrictIds.Length];
 
         public MedievalMapSnapshot Snapshot { get; private set; }
         public Camera Camera { get { return _camera; } }
@@ -199,6 +199,21 @@ namespace StatuteCity.Game.Ui
             RefreshSettings();
         }
 
+        public bool SetDistrictVisible(string districtId, bool visible)
+        {
+            int idx = MedievalMapLayout.DistrictIndex(districtId);
+            if (idx < 0) return false;
+            _districtVisible[idx] = visible;
+            UpdateLod();
+            return true;
+        }
+
+        public bool IsDistrictVisible(string districtId)
+        {
+            int idx = MedievalMapLayout.DistrictIndex(districtId);
+            return idx >= 0 && _districtVisible[idx];
+        }
+
         public void RefreshSettings()
         {
             if (!_initialized) return;
@@ -225,6 +240,7 @@ namespace StatuteCity.Game.Ui
             var sceneGo = new GameObject("MedievalMapScene");
             sceneGo.transform.SetParent(transform, false);
             _sceneRoot = sceneGo.transform;
+            for (int i = 0; i < _districtVisible.Length; i++) _districtVisible[i] = true;
             _nearRenderers.Clear();
             _farRenderers.Clear();
             _renderers.Clear();
@@ -250,6 +266,7 @@ namespace StatuteCity.Game.Ui
                 _renderers.Add(far);
             }
             RefreshOverlay();
+            UpdateLod();
             _totalTriangles = CountTriangles(_meshSet.GroundMesh) + CountTriangles(_meshSet.RoadMesh)
                 + CountTriangles(_meshSet.WaterMesh) + CountTriangles(_meshSet.ShadowMesh)
                 + _meshSet.TotalNearTriangles + _meshSet.TotalFarTriangles;
@@ -309,11 +326,13 @@ namespace StatuteCity.Game.Ui
             bool far = _mapCamera.FarLod;
             for (int i = 0; i < _nearRenderers.Count; i++)
             {
-                if (_nearRenderers[i] != null) _nearRenderers[i].gameObject.SetActive(!far);
+                bool visible = i < _districtVisible.Length && _districtVisible[i];
+                if (_nearRenderers[i] != null) _nearRenderers[i].gameObject.SetActive(visible && !far);
             }
             for (int i = 0; i < _farRenderers.Count; i++)
             {
-                if (_farRenderers[i] != null) _farRenderers[i].gameObject.SetActive(far);
+                bool visible = i < _districtVisible.Length && _districtVisible[i];
+                if (_farRenderers[i] != null) _farRenderers[i].gameObject.SetActive(visible && far);
             }
         }
 
