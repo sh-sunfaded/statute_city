@@ -133,7 +133,7 @@ namespace StatuteCity.Game
             // (W2 spec 2.7).
             SlmKeyStore.Get();   // loads PlayerPrefs once on the main thread; workers read SlmKeyStore.Current
             bool slmMock = HasArg("-slmMock");
-            var template = new TemplateSlmProvider(engine.Value);
+            var template = new TemplateSlmProvider(engine.Value, () => UiSettings.Locale == "en");
             SwitchableGeminiProvider slmProvider = null;
             var templates = SlmPromptTemplates.LoadEmbedded();
             if (templates.IsOk)

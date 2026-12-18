@@ -65,7 +65,7 @@ namespace StatuteCity.Game.Ui
             _title = UiFactory.Text("Title", c, UiFonts.SansRegular, UiTheme.PanelTitleSize, UiTheme.InkSoft, TextAlignmentOptions.TopLeft, 0.3f);
             _title.text = UiStrings.T("doc.title");
             _syntax = UiFactory.Text("Syntax", c, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft);
-            _syntax.text = UiStrings.T("doc.syntax");
+            _syntax.text = SyntaxHint();
 
             // --- the input (TMP_InputField, multi-line) ---
             var field = UiFactory.Image("Input", c, UiTheme.WithAlpha(UiTheme.Ink, 0.04f), PaperArt.Rounded, true);
@@ -148,9 +148,9 @@ namespace StatuteCity.Game.Ui
             _imprintGroup = _imprint.gameObject.AddComponent<CanvasGroup>();
             _imprintGroup.alpha = 0f;
             _imprintGroup.blocksRaycasts = false;
-            var mark = UiFactory.Text("Mark", _imprint, UiFonts.SerifBold, 54f, UiTheme.Vermilion, TextAlignmentOptions.Center);
+            var mark = UiFactory.Text("Mark", _imprint, UiFonts.SerifBold, 24f, UiTheme.Vermilion, TextAlignmentOptions.Center);
             UiFactory.Stretch(mark.rectTransform);
-            mark.text = "令";
+            mark.text = "LAW";
 
             Refresh(true);
         }
@@ -160,7 +160,7 @@ namespace StatuteCity.Game.Ui
         {
             if (_title == null) return;
             _title.text = UiStrings.T("doc.title");
-            _syntax.text = UiStrings.T("doc.syntax");
+            _syntax.text = SyntaxHint();
             _placeholder.text = UiStrings.T("doc.placeholder");
             _riaLabel.text = UiStrings.T("doc.ria.label");
             _caveatText.text = UiStrings.T("doc.ria.caveat");
@@ -197,9 +197,9 @@ namespace StatuteCity.Game.Ui
             _sealFace.pivot = new Vector2(0.5f, 0.5f);
             _sealFace.sizeDelta = new Vector2(s, s);
             _sealFace.anchoredPosition3D = new Vector3(0f, -s / 2f, -4f);   // the stamp stands a little above the paper
-            var glyph = UiFactory.Text("Glyph", _sealFace, UiFonts.SerifBold, UiTheme.SealGlyphSize, UiTheme.Paper, TextAlignmentOptions.Center);
+            var glyph = UiFactory.Text("Glyph", _sealFace, UiFonts.SerifBold, 22f, UiTheme.Paper, TextAlignmentOptions.Center);
             UiFactory.Stretch(glyph.rectTransform);
-            glyph.text = "令";
+            glyph.text = "LAW";
 
             _seal = face.gameObject.AddComponent<UnityEngine.UI.Button>();
             _seal.targetGraphic = face;
@@ -337,12 +337,40 @@ namespace StatuteCity.Game.Ui
             });
         }
 
-        /// <summary>OnValueChanged of the draft: makes every line start with the auto-added dot, then redraws.</summary>
+        /// <summary>UI wording without the removed meta-tag syntax.</summary>
+        private static string SyntaxHint()
+        {
+            return UiSettings.Japanese
+                ? "1行に1条。文頭の「・」は自動で付きます。"
+                : "One article per line. The leading ・ is added automatically.";
+        }
+
+        /// <summary>Removes bracket characters so the UI does not expose the legacy statute meta-tag syntax.</summary>
+        private static string StripMetaBrackets(string text, int caret, out int newCaret)
+        {
+            string raw = text ?? "";
+            newCaret = Mathf.Clamp(caret, 0, raw.Length);
+            var sb = new StringBuilder(raw.Length);
+            for (int i = 0; i < raw.Length; i++)
+            {
+                char ch = raw[i];
+                if (ch == '[' || ch == ']' || ch == '［' || ch == '］')
+                {
+                    if (i < newCaret) newCaret--;
+                    continue;
+                }
+                sb.Append(ch);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>OnValueChanged of the draft: filters meta brackets, adds line dots, then redraws.</summary>
         private void OnInputChanged()
         {
             if (_fixing || _input == null) return;
             string raw = _input.text ?? "";
-            string fixedText = EnsureDots(raw, _input.caretPosition, out int caret);
+            string clean = StripMetaBrackets(raw, _input.caretPosition, out int cleanCaret);
+            string fixedText = EnsureDots(clean, cleanCaret, out int caret);
             if (!string.Equals(fixedText, raw, StringComparison.Ordinal))
             {
                 _fixing = true;
