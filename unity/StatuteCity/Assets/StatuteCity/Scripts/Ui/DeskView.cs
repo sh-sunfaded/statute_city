@@ -27,14 +27,17 @@ namespace StatuteCity.Game.Ui
         private int _screenSignature;
         private DeskLayoutMode _appliedLayout = (DeskLayoutMode)(-1);
         private float _appliedTextScale = -1f;
+        private float _appliedLedgerHeight = -1f;
+        private string _appliedLocale;
 
         private Canvas _canvas;   // the HUD canvas (header, toast, overlays)
         private UnityEngine.UI.CanvasScaler _scaler;
         private DeskStage _stage;
         private RectTransform _safe, _desk, _body, _tabBar;
         private TextMeshProUGUI _hudTurn, _hudLoophole, _hudEnding;
+        private TextMeshProUGUI _settingsLabel, _skipHintLabel;
         private DocumentPanel _documents;
-        private MapPanel _map;
+        private MapDiorama _map;
         private NewspaperPanel _news;
         private LedgerPanel _ledger;
         private readonly List<PaperPanel> _papers = new List<PaperPanel>();
@@ -61,7 +64,7 @@ namespace StatuteCity.Game.Ui
 
         private sealed class Tab
         {
-            public string Label;
+            public string Key;
             public PaperPanel Panel;
             public UnityEngine.UI.Button Button;
             public UnityEngine.UI.Image Back;
@@ -210,7 +213,7 @@ namespace StatuteCity.Game.Ui
             _title = title;
             UiFactory.Stretch(title.rectTransform, DeskConstants.PadX, 0f, 0f, 0f);
             title.textWrappingMode = TextWrappingModes.NoWrap;
-            title.text = "Statute City";
+            title.text = UiStrings.T("app.title");
 
             // the HUD at the top right (W2 §9: turn / loopholes / ending)
             var hud = UiFactory.Rect("Hud", header);
@@ -222,10 +225,10 @@ namespace StatuteCity.Game.Ui
             _hudTurn = HudText(hud, UiFonts.SerifRegular, UiTheme.YearSize);
             _hudLoophole = HudText(hud, UiFonts.SansRegular, 13f);
             _hudEnding = HudText(hud, UiFonts.SansRegular, 13f);
-            var settings = UiFactory.Button("Settings", hud, "設定", UiFonts.SansMedium, 13f, UiTheme.Paper,
-                UiTheme.WithAlpha(UiTheme.Paper, 0.12f), () => { if (_slm != null) _slm.ToggleSettings(); }, out _);
+            var settings = UiFactory.Button("Settings", hud, UiStrings.T("btn.settings"), UiFonts.SansMedium, 13f, UiTheme.Paper,
+                UiTheme.WithAlpha(UiTheme.Paper, 0.12f), () => { if (_slm != null) _slm.ToggleSettings(); }, out _settingsLabel);
             var le = settings.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
-            le.preferredWidth = 72f;
+            le.preferredWidth = 80f;
             le.preferredHeight = 40f;
             le.flexibleHeight = 0f;
         }
@@ -242,7 +245,7 @@ namespace StatuteCity.Game.Ui
             if (_documents != null) return;
             CoreData data = _session.Engine.Data;
             _documents = new DocumentPanel(_body, _session.Engine, Submit, () => _session.State.Turn);
-            _map = new MapPanel(_body, data.Balance);
+            _map = new MapDiorama(_body, _stage, data);
             _news = new NewspaperPanel(_body, data);
             _ledger = new LedgerPanel(_body, data.Balance);
             _papers.AddRange(new[] { _documents.Paper, _map.Paper, _news.Paper, _ledger.Paper });
@@ -259,21 +262,22 @@ namespace StatuteCity.Game.Ui
                 _documents.PreviewStamp(Mathf.Clamp01(at));
             }
             _forceSkipHint = Arg("-deskShowSkipHint") != null || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-deskShowSkipHint") >= 0;
-            AddTab("書類", _documents.Paper);
-            AddTab("地図", _map.Paper);
-            AddTab("新聞", _news.Paper);
-            AddTab("台帳", _ledger.Paper);
+            // D12: the ledger is not a tab; it lives in the header band only in developer mode
+            AddTab("tab.documents", _documents.Paper);
+            AddTab("tab.map", _map.Paper);
+            AddTab("tab.news", _news.Paper);
+            _appliedLocale = UiSettings.Locale;
             _screenSignature = 0;   // lay out on the next frame
         }
 
-        private void AddTab(string label, PaperPanel panel)
+        private void AddTab(string key, PaperPanel panel)
         {
-            var tab = new Tab { Label = label, Panel = panel };
+            var tab = new Tab { Key = key, Panel = panel };
             int index = _tabs.Count;
-            tab.Button = UiFactory.Button("Tab" + label, _tabBar, label, UiFonts.SansMedium, 13f, UiTheme.Ink, UiTheme.Paper, () => SelectTab(index), out tab.Text);
+            tab.Button = UiFactory.Button("Tab" + key, _tabBar, UiStrings.T(key), UiFonts.SansMedium, 13f, UiTheme.Ink, UiTheme.Paper, () => SelectTab(index), out tab.Text);
             tab.Back = (UnityEngine.UI.Image)tab.Button.targetGraphic;
             var le = tab.Button.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
-            le.preferredWidth = 84f;
+            le.preferredWidth = 104f;
             le.preferredHeight = 40f;
             _tabs.Add(tab);
         }
@@ -281,18 +285,20 @@ namespace StatuteCity.Game.Ui
         /// <summary>The seal: one SubmitTurn on the session, the same call as the bridge's /law. Returns an error or null.</summary>
         private string Submit(List<string> statutes)
         {
-            if (_session == null) return "準備中";
+            if (_session == null) return UiStrings.T("error.preparing");
             var r = _session.SubmitTurn(statutes);
             if (r.IsOk) return null;
-            if (r.Error != null && r.Error.Code == ErrorCodes.RunEnded) return "任期が終わっています";
-            return r.Error != null ? r.Error.Message : "不明なエラー";
+            if (r.Error != null && r.Error.Code == ErrorCodes.RunEnded) return UiStrings.T("error.run_ended");
+            return r.Error != null ? r.Error.Message : UiStrings.T("error.unknown");
         }
 
         private void Update()
         {
             if (_documents == null) return;
             _stage.Tick();
-            if (_screenSignature != UiMetrics.Signature || _appliedLayout != UiSettings.Layout) LayoutDesk();
+            float wantedLedger = UiSettings.DeveloperMode ? _ledger.BandHeight : 0f;
+            bool ledgerChanged = UiSettings.DeveloperMode && !Mathf.Approximately(_appliedLedgerHeight, wantedLedger);
+            if (_screenSignature != UiMetrics.Signature || _appliedLayout != UiSettings.Layout || ledgerChanged) LayoutDesk();
             if (!Mathf.Approximately(_appliedTextScale, UiSettings.TextScale)) ApplyTextScale();
             _documents.Tick();
             Redraw();
@@ -316,14 +322,12 @@ namespace StatuteCity.Game.Ui
                 TurnReport report = _session.LastReport;
                 _documents.OnState(s);
                 _map.OnState(s, report);
+                _screenSignature = 0;   // the map sheet's figures may have wrapped differently: refit on the next frame
                 _news.OnState(s, report, _drawnRevision, narration, fromModel);
                 _ledger.OnState(s);
                 FitNews();   // the headline of the new issue may need more room
                 _shownNarration = narration;
-                Balance bal = _session.Engine.Data.Balance;
-                _hudTurn.text = "ターン " + s.Turn + "/" + bal.TurnLimit;
-                _hudLoophole.text = "脱法 " + s.LoopholeCount + " 回";
-                _hudEnding.text = s.RunEnded && s.EndingId.HasValue ? "結末: " + SlmPrompts.EndingName(_session.Engine.Data, s.EndingId.Value) : "結末: 未定";
+                UpdateHud(s);
             }
             else if (narration != _shownNarration)
             {
@@ -331,7 +335,37 @@ namespace StatuteCity.Game.Ui
                 _news.SetBody(narration, fromModel);
                 FitNews();
             }
-            if (_slm != null && _slm.TakeToast()) ShowToast("助言: オフラインのため定型文");
+            if (_slm != null && _slm.TakeToast()) ShowToast(UiStrings.T("toast.offline"));
+        }
+
+        private void UpdateHud(GameState s)
+        {
+            Balance bal = _session.Engine.Data.Balance;
+            _hudTurn.text = UiStrings.T("hud.turn", s.Turn, bal.TurnLimit);
+            _hudLoophole.text = UiStrings.T("hud.loophole", s.LoopholeCount);
+            string ending = s.RunEnded && s.EndingId.HasValue
+                ? UiStrings.EndingName(_session.Engine.Data, s.EndingId.Value)
+                : UiStrings.T("ending.undecided");
+            _hudEnding.text = UiStrings.T("hud.ending", ending);
+        }
+
+        private void ApplyLocale()
+        {
+            _appliedLocale = UiSettings.Locale;
+            _title.text = UiStrings.T("app.title");
+            if (_settingsLabel != null) _settingsLabel.text = UiStrings.T("btn.settings");
+            if (_skipHintLabel != null) _skipHintLabel.text = UiStrings.T("skip.hint");
+            foreach (Tab t in _tabs)
+            {
+                t.Button.name = "Tab" + t.Key;
+            }
+            RefreshTabs();
+            _documents.ApplyLocale();
+            _map.ApplyLocale();
+            _news.ApplyLocale();
+            _ledger.ApplyLocale();
+            if (_session != null) UpdateHud(_session.State);
+            if (_toast.gameObject.activeSelf) _toastText.text = UiStrings.T("toast.offline");
         }
 
         // ------------------------------------------------------------------ layout
@@ -375,8 +409,11 @@ namespace StatuteCity.Game.Ui
             Vector2 canvas = _stage.Fit(new Vector2(sw, sh), band, scale, shrink);
             float dw = canvas.x, dh = canvas.y;
 
-            float top = 0f;
             float bodyW = dw;
+            bool devMode = UiSettings.DeveloperMode;
+            float ledgerH = devMode ? _ledger.BandHeight : 0f;
+            float top = 0f;
+            if (devMode) top += ledgerH + DeskConstants.Gap;
             bool tabs = columns < 3;
             float tabH = tabs ? 40f : 0f;
             _tabBar.gameObject.SetActive(tabs);
@@ -389,6 +426,19 @@ namespace StatuteCity.Game.Ui
             UiFactory.Place(_body, 0f, top, bodyW, bodyH);
 
             foreach (PaperPanel p in _papers) p.Root.gameObject.SetActive(false);
+            _map.Hide();
+            if (devMode)
+            {
+                // D12: the ledger paper sits right under the header, in a band of its own (above the columns and tabs)
+                Show(_ledger.Paper, 0f, -top, bodyW, ledgerH);
+                _ledger.Reflow(bodyW, ledgerH);
+                _appliedLedgerHeight = ledgerH;
+            }
+            else
+            {
+                _ledger.Paper.Root.gameObject.SetActive(false);
+                _appliedLedgerHeight = 0f;
+            }
             if (columns == 3)
             {
                 float right = Mathf.Clamp(bodyW * 0.30f, DeskConstants.RightMin, DeskConstants.RightMax);
@@ -404,20 +454,15 @@ namespace StatuteCity.Game.Ui
                     center = bodyW - left - right - DeskConstants.Gap * 2f;
                 }
                 Show(_documents.Paper, 0f, 0f, left, bodyH);
-                Show(_map.Paper, left + DeskConstants.Gap, 0f, center, bodyH);
-                _newsX = left + center + DeskConstants.Gap * 2f;
-                _newsW = right;
-                _rightH = bodyH;
-                _news.Paper.Root.gameObject.SetActive(true);
-                _ledger.Paper.Root.gameObject.SetActive(true);
-                FitNews();
+                _map.ShowColumn(left + DeskConstants.Gap, 0f, center, bodyH, top, dw, dh);
+                Show(_news.Paper, left + center + DeskConstants.Gap * 2f, 0f, right, bodyH);
                 foreach (Tab t in _tabs) t.Button.gameObject.SetActive(false);
             }
             else if (columns == 2)
             {
                 // the map stays open on the left; the other papers share the right with tabs
                 float leftW = Mathf.Round(bodyW * 0.55f);
-                Show(_map.Paper, 0f, -tabH, leftW, bodyH + tabH);   // the tab bar is only over the right column
+                _map.ShowColumn(0f, -tabH, leftW, bodyH + tabH, top, dw, dh);   // the tab bar is only over the right column
                 for (int i = 0; i < _tabs.Count; i++) _tabs[i].Button.gameObject.SetActive(_tabs[i].Panel != _map.Paper);
                 if (_tabs[_selectedTab].Panel == _map.Paper) _selectedTab = 0;
                 Show(_tabs[_selectedTab].Panel, leftW + DeskConstants.Gap, 0f, bodyW - leftW - DeskConstants.Gap, bodyH);
@@ -425,24 +470,14 @@ namespace StatuteCity.Game.Ui
             else
             {
                 foreach (Tab t in _tabs) t.Button.gameObject.SetActive(true);
-                Show(_tabs[_selectedTab].Panel, 0f, 0f, bodyW, bodyH);
+                if (_tabs[_selectedTab].Panel == _map.Paper) _map.ShowColumn(0f, 0f, bodyW, bodyH, top, dw, dh);
+                else Show(_tabs[_selectedTab].Panel, 0f, 0f, bodyW, bodyH);
             }
             RefreshTabs();
         }
 
-        /// <summary>
-        /// Three columns: splits the right column between the newspaper and the ledger. The newspaper gets at least the room
-        /// its headings and two lines of body need (device check finding 1). Run again whenever the issue changes, because a
-        /// longer headline or a larger text scale wraps to more lines (PC play check F3).
-        /// </summary>
         private void FitNews()
         {
-            if (_columns != 3 || _newsW <= 0f) return;
-            float share = _rightH - DeskConstants.Gap;
-            float newsH = Mathf.Round(share * 0.38f);
-            newsH = Mathf.Min(Mathf.Max(newsH, Mathf.Ceil(_news.MinHeight(_newsW))), Mathf.Round(share * 0.62f));
-            Show(_news.Paper, _newsX, 0f, _newsW, newsH);
-            Show(_ledger.Paper, _newsX, newsH + DeskConstants.Gap, _newsW, _rightH - newsH - DeskConstants.Gap);
         }
 
         private static void Show(PaperPanel p, float x, float y, float w, float h)
@@ -474,7 +509,7 @@ namespace StatuteCity.Game.Ui
                 bool on = i == _selectedTab;
                 _tabs[i].Back.color = on ? UiTheme.Paper : UiTheme.WithAlpha(UiTheme.Paper, 0.45f);
                 _tabs[i].Text.color = on ? UiTheme.Ink : UiTheme.InkSoft;
-                _tabs[i].Text.text = (on ? "● " : "") + _tabs[i].Label;   // the selected tab is marked by shape too, not by colour only
+                _tabs[i].Text.text = (on ? "● " : "") + UiStrings.T(_tabs[i].Key);   // the selected tab is marked by shape too, not by colour only
             }
         }
 
@@ -488,6 +523,7 @@ namespace StatuteCity.Game.Ui
                 foreach (var s in p.Shadows) s.enabled = !UiSettings.LowQuality;
             }
             _stage.SetLowQuality(UiSettings.LowQuality);
+            if (_documents != null && !string.Equals(_appliedLocale, UiSettings.Locale)) ApplyLocale();
         }
 
         private void ApplyTextScale()
@@ -496,6 +532,7 @@ namespace StatuteCity.Game.Ui
             ScaledText.ApplyAll(_appliedTextScale);
             _documents.ApplyTextScale();
             FitNews();   // larger text wraps the headings to more lines (PC play check F3)
+            LayoutDesk();   // the wrapped map sheet and ledger rows need the same reflow
         }
 
         private void BuildToast(RectTransform root)
@@ -549,9 +586,9 @@ namespace StatuteCity.Game.Ui
             fit.childControlWidth = fit.childControlHeight = true;
             var size = label.gameObject.AddComponent<UnityEngine.UI.ContentSizeFitter>();
             size.horizontalFit = size.verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
-            var hint = UiFactory.Text("Hint", label.transform, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.Paper, TextAlignmentOptions.Center);
-            hint.textWrappingMode = TextWrappingModes.NoWrap;
-            hint.text = "タップで演出を省略";
+            _skipHintLabel = UiFactory.Text("Hint", label.transform, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.Paper, TextAlignmentOptions.Center);
+            _skipHintLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            _skipHintLabel.text = UiStrings.T("skip.hint");
             _skipCatcher = img.gameObject;
             _skipCatcher.SetActive(false);
         }

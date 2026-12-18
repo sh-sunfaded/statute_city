@@ -31,6 +31,9 @@ namespace StatuteCity.Game.Ui
         private GameObject _caveat;
         private UnityEngine.UI.VerticalLayoutGroup _rows;
         private TextMeshProUGUI _counter, _ria, _message, _caption;
+        private TextMeshProUGUI _title, _syntax, _riaLabel, _caveatText;
+        private TextMeshProUGUI _placeholder;
+        private bool _fixing;
         private UnityEngine.UI.Button _seal;
         private RectTransform _sealFace, _sealShadow, _imprint, _bleed;
         private UnityEngine.UI.Image _bleedImage;
@@ -59,10 +62,10 @@ namespace StatuteCity.Game.Ui
             RectTransform c = UiFactory.ScrollWithFooter(Paper, 8f, out RectTransform footer);
             _rows = UiFactory.VStack(c, 6f);
 
-            var title = UiFactory.Text("Title", c, UiFonts.SansRegular, UiTheme.PanelTitleSize, UiTheme.InkSoft, TextAlignmentOptions.TopLeft, 0.3f);
-            title.text = "書類　条文の起草";
-            var note = UiFactory.Text("Syntax", c, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft);
-            note.text = "1行に1条。行頭にタグを書ける: [期限:n] [階層:1〜3] [曖昧:0〜1000] [ナッジ] [ナッジ+説明]";
+            _title = UiFactory.Text("Title", c, UiFonts.SansRegular, UiTheme.PanelTitleSize, UiTheme.InkSoft, TextAlignmentOptions.TopLeft, 0.3f);
+            _title.text = UiStrings.T("doc.title");
+            _syntax = UiFactory.Text("Syntax", c, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft);
+            _syntax.text = UiStrings.T("doc.syntax");
 
             // --- the input (TMP_InputField, multi-line) ---
             var field = UiFactory.Image("Input", c, UiTheme.WithAlpha(UiTheme.Ink, 0.04f), PaperArt.Rounded, true);
@@ -77,13 +80,13 @@ namespace StatuteCity.Game.Ui
             var text = UiFactory.Text("Text", viewport, UiFonts.SansRegular, UiTheme.StatuteInputSize, UiTheme.Ink, TextAlignmentOptions.TopLeft, 0f, 1.7f);
             UiFactory.Stretch(text.rectTransform);
             text.richText = false;
-            var placeholder = UiFactory.Text("Placeholder", viewport, UiFonts.SansRegular, UiTheme.StatuteInputSize, UiTheme.WithAlpha(UiTheme.Ink, 0.35f), TextAlignmentOptions.TopLeft, 0f, 1.7f);
-            UiFactory.Stretch(placeholder.rectTransform);
-            placeholder.text = "例: 財政の健全化のため、歳出の見直しを行う";
+            _placeholder = UiFactory.Text("Placeholder", viewport, UiFonts.SansRegular, UiTheme.StatuteInputSize, UiTheme.WithAlpha(UiTheme.Ink, 0.35f), TextAlignmentOptions.TopLeft, 0f, 1.7f);
+            UiFactory.Stretch(_placeholder.rectTransform);
+            _placeholder.text = UiStrings.T("doc.placeholder");
             _input = field.gameObject.AddComponent<TMP_InputField>();
             _input.textViewport = viewport;
             _input.textComponent = text;
-            _input.placeholder = placeholder;
+            _input.placeholder = _placeholder;
             _input.lineType = TMP_InputField.LineType.MultiLineNewline;
             _input.richText = false;
             _input.caretColor = UiTheme.Ink;
@@ -91,7 +94,9 @@ namespace StatuteCity.Game.Ui
             _input.customCaretColor = true;
             _input.fontAsset = UiFonts.SansRegular;
             _input.pointSize = UiTheme.StatuteInputSize * UiSettings.TextScale;
-            _input.onValueChanged.AddListener(_ => Refresh());
+            _input.onValueChanged.AddListener(_ => OnInputChanged());
+            _input.SetTextWithoutNotify("・");   // D11: every statute starts with the auto-added dot
+            _input.caretPosition = 1;
 
             // --- the footer: counter, RIA and notes on the left, the seal on the right ---
             var row = UiFactory.HStack(footer, 12f, TextAnchor.LowerLeft);
@@ -101,12 +106,12 @@ namespace StatuteCity.Game.Ui
             UiFactory.VStack(info, 3f);
             _counter = UiFactory.Text("Counter", info, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft);
             UiFactory.Rule("Rule", info, UiTheme.InkFaint);
-            var riaLabel = UiFactory.Text("RiaLabel", info, UiFonts.SansRegular, UiTheme.SectionLabelSize, UiTheme.InkSoft, TextAlignmentOptions.TopLeft, 0.2f);
-            riaLabel.text = "影響の見込み (RIA)";
+            _riaLabel = UiFactory.Text("RiaLabel", info, UiFonts.SansRegular, UiTheme.SectionLabelSize, UiTheme.InkSoft, TextAlignmentOptions.TopLeft, 0.2f);
+            _riaLabel.text = UiStrings.T("doc.ria.label");
             _ria = UiFactory.Text("Ria", info, UiFonts.SansRegular, UiTheme.NoteSize, UiTheme.Ink, TextAlignmentOptions.TopLeft, 0f, 1.5f);
-            var caveat = UiFactory.Text("Caveat", info, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft);
-            caveat.text = "※ 見込みは曖昧さの分だけ割り引いた値で、当てにならない場合がある";
-            _caveat = caveat.gameObject;
+            _caveatText = UiFactory.Text("Caveat", info, UiFonts.SansRegular, UiTheme.SmallNoteSize, UiTheme.InkSoft);
+            _caveatText.text = UiStrings.T("doc.ria.caveat");
+            _caveat = _caveatText.gameObject;
             _message = UiFactory.Text("Message", info, UiFonts.SansRegular, UiTheme.NoteSize, UiTheme.Warning);
             _message.gameObject.SetActive(false);
 
@@ -147,7 +152,20 @@ namespace StatuteCity.Game.Ui
             UiFactory.Stretch(mark.rectTransform);
             mark.text = "令";
 
-            Refresh();
+            Refresh(true);
+        }
+
+        /// <summary>Updates the panel's labels and re-renders the preview when the UI language changes (D10).</summary>
+        public void ApplyLocale()
+        {
+            if (_title == null) return;
+            _title.text = UiStrings.T("doc.title");
+            _syntax.text = UiStrings.T("doc.syntax");
+            _placeholder.text = UiStrings.T("doc.placeholder");
+            _riaLabel.text = UiStrings.T("doc.ria.label");
+            _caveatText.text = UiStrings.T("doc.ria.caveat");
+            SetMessage("");
+            Refresh(true);
         }
 
         private void BuildSeal(RectTransform column)
@@ -213,29 +231,32 @@ namespace StatuteCity.Game.Ui
         private void OnSeal()
         {
             if (_runEnded) return;
-            List<string> lines = Lines(_input.text);
+            List<string> lines = Bodies(_input.text);
+            List<string> shown = DisplayLines(_input.text);
             if (lines.Count == 0)
             {
-                SetMessage("条文が空です。1行に1条を書いてから押印してください。");
+                SetMessage(UiStrings.T("doc.error.empty"));
                 return;
             }
             int limit = UiSettings.StatuteCharLimit;
-            for (int i = 0; i < lines.Count; i++)
+            for (int i = 0; i < shown.Count; i++)
             {
-                if (SlmValidator.CodePointCount(lines[i]) > limit)
+                if (SlmValidator.CodePointCount(shown[i]) > limit)
                 {
-                    SetMessage("第" + (i + 1) + "条が " + limit + " 字を超えています。短くしてください。");
+                    SetMessage(UiStrings.T("doc.error.too_long", i + 1, limit));
                     return;
                 }
             }
             string error = _submit(lines);
             if (error != null)
             {
-                SetMessage("公布できませんでした: " + error);
+                SetMessage(UiStrings.T("doc.error.submit", error));
                 return;
             }
             SetMessage("");
-            _input.text = "";
+            _input.SetTextWithoutNotify("・");
+            _input.caretPosition = 1;
+            Refresh(true);
             PlayStamp();
         }
 
@@ -316,65 +337,111 @@ namespace StatuteCity.Game.Ui
             });
         }
 
-        private void Refresh()
+        /// <summary>OnValueChanged of the draft: makes every line start with the auto-added dot, then redraws.</summary>
+        private void OnInputChanged()
+        {
+            if (_fixing || _input == null) return;
+            string raw = _input.text ?? "";
+            string fixedText = EnsureDots(raw, _input.caretPosition, out int caret);
+            if (!string.Equals(fixedText, raw, StringComparison.Ordinal))
+            {
+                _fixing = true;
+                _input.SetTextWithoutNotify(fixedText);
+                _input.caretPosition = Mathf.Clamp(caret, 0, fixedText.Length);
+                _fixing = false;
+            }
+            Refresh();
+        }
+
+        private void Refresh(bool force = false)
         {
             if (_input == null) return;
             string text = _input.text ?? "";
             int caret = _input.caretPosition;
-            if (text == _previewedText && caret == _previewedCaret && _seal.interactable == !_runEnded) return;
+            if (!force && text == _previewedText && caret == _previewedCaret && _seal.interactable == !_runEnded) return;
             _previewedText = text;
             _previewedCaret = caret;
 
             _seal.interactable = !_runEnded;
-            _caption.text = _runEnded ? "任期満了" : "押印して公布";   // short: the column is only as wide as the seal
+            _caption.text = _runEnded ? UiStrings.T("doc.seal.ended") : UiStrings.T("doc.seal.caption");   // short: the column is only as wide as the seal
 
             if (text.Length > 0) FadeImprint();
-            List<string> lines = Lines(text);
+            List<string> lines = Bodies(text);
             int limit = UiSettings.StatuteCharLimit;
-            int currentLen = SlmValidator.CodePointCount(CurrentLine(text, caret).Trim());
+            int currentLen = SlmValidator.CodePointCount(CurrentLine(text, caret).Trim());   // the dot counts (D11)
             int remaining = limit - currentLen;
-            var sb = new StringBuilder();
-            sb.Append("この条 残り ");
-            if (remaining < 0) sb.Append("<color=").Append(UiTheme.Tag(UiTheme.Warning)).Append(">");
-            sb.Append(remaining.ToString(CultureInfo.InvariantCulture)).Append(" 字");
-            if (remaining < 0) sb.Append(" (超過)</color>");
-            sb.Append("　·　今期 ").Append(lines.Count).Append(" 条");
-            _counter.text = sb.ToString();
+            string remainingText = remaining.ToString(CultureInfo.InvariantCulture);
+            if (remaining < 0) remainingText = "<color=" + UiTheme.Tag(UiTheme.Warning) + ">" + remainingText + "</color>";
+            string over = remaining < 0 ? UiStrings.T("doc.counter.over") : "";
+            _counter.text = UiStrings.T("doc.counter", remainingText, over, lines.Count);
 
             _ria.text = Ria(lines);
         }
 
         private string Ria(List<string> lines)
         {
-            if (lines.Count == 0) return "<color=" + UiTheme.Tag(UiTheme.InkSoft) + ">条文を書くと、ここに分野と向きの見込みが出る</color>";
+            if (lines.Count == 0) return "<color=" + UiTheme.Tag(UiTheme.InkSoft) + ">" + UiStrings.T("doc.ria.empty") + "</color>";
             var sb = new StringBuilder();
             const int shown = 4;   // the footer stays short: the first four statutes, then a count
             for (int i = 0; i < lines.Count && i < shown; i++)
             {
                 if (i > 0) sb.Append('\n');
-                sb.Append("第").Append(i + 1).Append("条　");
+                sb.Append(UiStrings.T("doc.ria.article", i + 1));
                 var p = _engine.Preview(lines[i]);
                 if (!p.IsOk)
                 {
-                    sb.Append("<color=").Append(UiTheme.Tag(UiTheme.Warning)).Append(">本文がない (タグだけの行)</color>");
+                    sb.Append("<color=").Append(UiTheme.Tag(UiTheme.Warning)).Append(">").Append(UiStrings.T("doc.ria.nobody")).Append("</color>");
                     continue;
                 }
                 if (p.Value.Axis < 0)
                 {
-                    sb.Append("<color=").Append(UiTheme.Tag(UiTheme.InkSoft)).Append(">対応する分野なし (効果なし)</color>");
+                    sb.Append("<color=").Append(UiTheme.Tag(UiTheme.InkSoft)).Append(">").Append(UiStrings.T("doc.ria.nofield")).Append("</color>");
                     continue;
                 }
                 string arrow = p.Value.Score > 0 ? "↑" : p.Value.Score < 0 ? "↓" : "→";
-                sb.Append(SlmPrompts.AxisName(p.Value.Axis)).Append(' ').Append(arrow).Append("  ");
+                sb.Append(UiStrings.AxisName(p.Value.Axis)).Append(' ').Append(arrow).Append("  ");
                 // confidence = 1 - ambiguity, five blocks
                 int confidence = Constants.Scale - p.Value.Ambiguity;
                 int filled = Mathf.Clamp(Mathf.RoundToInt(confidence / 200f), 0, 5);
-                // the blocks and "信頼度 n%" wrap as one piece, never inside the word (PC play check F6)
+                // the blocks and "Confidence n%" wrap as one piece, never inside the word (PC play check F6)
                 sb.Append("<nobr><color=").Append(UiTheme.Tag(UiTheme.Vermilion)).Append('>').Append(new string('■', filled)).Append("</color>");
                 sb.Append("<color=").Append(UiTheme.Tag(UiTheme.InkFaint)).Append('>').Append(new string('■', 5 - filled)).Append("</color>");
-                sb.Append(" 信頼度 ").Append((confidence / 10).ToString(CultureInfo.InvariantCulture)).Append("%</nobr>");
+                sb.Append(' ').Append(UiStrings.T("doc.ria.confidence", (confidence / 10).ToString(CultureInfo.InvariantCulture))).Append("</nobr>");
             }
-            if (lines.Count > shown) sb.Append("\n<color=").Append(UiTheme.Tag(UiTheme.InkSoft)).Append(">ほか ").Append(lines.Count - shown).Append(" 条</color>");
+            if (lines.Count > shown) sb.Append("\n<color=").Append(UiTheme.Tag(UiTheme.InkSoft)).Append(">").Append(UiStrings.T("doc.ria.more", lines.Count - shown)).Append("</color>");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// D11 (UI spec §15): every line starts with the middle dot that the UI adds; the player cannot remove it.
+        /// Inserts a dot at the start of any line that lacks one and maps the caret through the insertions.
+        /// </summary>
+        public static string EnsureDots(string text, int caret, out int newCaret)
+        {
+            string s = (text ?? "").Replace("\r", "");
+            newCaret = Mathf.Clamp(caret, 0, s.Length);
+            var sb = new StringBuilder(s.Length + 8);
+            bool lineStart = true;
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (lineStart)
+                {
+                    if (c != '・')
+                    {
+                        sb.Append('・');
+                        if (i <= newCaret) newCaret++;
+                    }
+                    lineStart = false;
+                }
+                sb.Append(c);
+                if (c == '\n') lineStart = true;
+            }
+            if (lineStart)
+            {
+                sb.Append('・');
+                if (s.Length <= newCaret) newCaret++;
+            }
             return sb.ToString();
         }
 
@@ -389,15 +456,35 @@ namespace StatuteCity.Game.Ui
             return text.Substring(start + 1, end - start - 1);
         }
 
-        /// <summary>Non-blank lines, trimmed: one statute per line.</summary>
-        public static List<string> Lines(string text)
+        /// <summary>
+        /// Statute bodies for the core (one statute per line, trimmed): the auto-added leading dot is removed so the
+        /// core and bridge receive exactly the text the player wrote (D11; stateHash unchanged).
+        /// </summary>
+        public static List<string> Bodies(string text)
         {
             var list = new List<string>();
             if (string.IsNullOrEmpty(text)) return list;
             foreach (string raw in text.Replace("\r", "").Split('\n'))
             {
                 string t = raw.Trim();
+                if (t.Length == 0) continue;
+                if (t[0] == '・') t = t.Substring(1).Trim();
                 if (t.Length > 0) list.Add(t);
+            }
+            return list;
+        }
+
+        /// <summary>The statute lines as displayed (leading dot included), trimmed, for the character limit (D11).</summary>
+        public static List<string> DisplayLines(string text)
+        {
+            var list = new List<string>();
+            if (string.IsNullOrEmpty(text)) return list;
+            foreach (string raw in text.Replace("\r", "").Split('\n'))
+            {
+                string t = raw.Trim();
+                if (t.Length == 0) continue;
+                string body = t[0] == '・' ? t.Substring(1).Trim() : t;
+                if (body.Length > 0) list.Add(t);
             }
             return list;
         }
@@ -457,7 +544,16 @@ namespace StatuteCity.Game.Ui
 
         public void Tick()
         {
-            if (_input != null && _input.isFocused && _input.caretPosition != _previewedCaret) Refresh();
+            if (_input == null || !_input.isFocused) return;
+            // the leading dot is not editable: keep a collapsed caret after it at the start of a line
+            string t = _input.text ?? "";
+            int c = _input.caretPosition;
+            bool collapsed = _input.selectionAnchorPosition == _input.selectionFocusPosition;
+            if (collapsed && c < t.Length && (c == 0 || t[c - 1] == '\n') && t[c] == '・')
+            {
+                _input.caretPosition = c + 1;
+            }
+            if (_input.caretPosition != _previewedCaret) Refresh();
         }
     }
 
