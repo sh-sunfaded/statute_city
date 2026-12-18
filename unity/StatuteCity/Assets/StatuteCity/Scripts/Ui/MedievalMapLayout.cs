@@ -178,7 +178,7 @@ namespace StatuteCity.Game.Ui
         public const float MaxPitchDeg = 90f;
         public const float MinYawDeg = -35f;
         public const float MaxYawDeg = 35f;
-        public const float CityOrthoSize = 118f;
+        public const float CityOrthoSize = 138f;
         public const float DistrictOrthoSize = 62f;
         public const float MinOrthoSize = 48f;
         public const float MaxOrthoSize = 180f;

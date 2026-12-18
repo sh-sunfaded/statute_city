@@ -5,6 +5,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using StatuteCity.Core;
+using StatuteCity.Game;
 using StatuteCity.Game.Ui;
 using UnityEngine;
 
@@ -18,6 +19,8 @@ namespace StatuteCity.EditorTools
     /// </summary>
     public static class MedievalMapSelfCheck
     {
+        private static readonly List<KeyValuePair<string, string>> Details = new List<KeyValuePair<string, string>>();
+
         private sealed class CheckResult
         {
             public string Name;
@@ -50,6 +53,9 @@ namespace StatuteCity.EditorTools
             RunCheck(results, "Layout_Has384UniqueStableParcels", Layout_Has384UniqueStableParcels);
             RunCheck(results, "PublicSnapshot_ExcludesHiddenInformation", PublicSnapshot_ExcludesHiddenInformation);
             RunCheck(results, "PublicSnapshot_HiddenChangesDoNotChangeOutput", PublicSnapshot_HiddenChangesDoNotChangeOutput);
+            RunCheck(results, "MeshBuilder_CombinesByDistrictAndMaterial", MeshBuilder_CombinesByDistrictAndMaterial);
+            RunCheck(results, "InitialAndMaximumMaps_ReportObjectCounts", InitialAndMaximumMaps_ReportObjectCounts);
+            RunCheck(results, "CityScreenshot_ContainsApprovedBuildingTypes", CityScreenshot_ContainsApprovedBuildingTypes);
             WriteReport(results);
             int failures = 0;
             for (int i = 0; i < results.Count; i++) if (!results[i].Passed) failures++;
@@ -240,6 +246,306 @@ namespace StatuteCity.EditorTools
             Assert(MedievalMapLayout.ParcelPose(before.Parcels[0].Id).X == MedievalMapLayout.ParcelPose(after.Parcels[0].Id).X, "layout changed with hidden state");
         }
 
+        private static void Note(string key, string value)
+        {
+            Details.Add(new KeyValuePair<string, string>(key, value));
+        }
+
+        private static MedievalMapView NewView()
+        {
+            UiMetrics.UseVirtualScreen(1280, 720, 1f);
+            var go = new GameObject("MedievalMapSelfCheckView");
+            var view = go.AddComponent<MedievalMapView>();
+            view.Initialize();
+            return view;
+        }
+
+        private static void DestroyView(MedievalMapView view)
+        {
+            if (view != null) UnityEngine.Object.DestroyImmediate(view.gameObject);
+        }
+
+        private static MedievalState BuildMaximumState(MedievalCoreData data, MedievalState initial)
+        {
+            MedievalState state = initial.Clone();
+            for (int i = 0; i < state.Parcels.Count; i++)
+            {
+                MedievalParcel parcel = state.Parcels[i];
+                if (!string.IsNullOrEmpty(parcel.BuildingId)) continue;
+                MedievalDistrict district = state.FindDistrict(parcel.DistrictId);
+                Assert(district != null && district.BuildingTemplates.Count > 0, "district templates missing for " + parcel.DistrictId);
+                uint h = MedievalMapLayout.StableHash(parcel.Id);
+                MedievalBuildingTemplate tpl = district.BuildingTemplates[(int)(h % (uint)district.BuildingTemplates.Count)];
+                string id = MedievalCityGenerator.BuildingId(district.Id, parcel.Col, parcel.Row, tpl.Type);
+                state.Buildings.Add(new MedievalBuilding
+                {
+                    Id = id,
+                    DistrictId = district.Id,
+                    ParcelId = parcel.Id,
+                    Type = tpl.Type,
+                    Material = tpl.Material,
+                    Use = tpl.Use,
+                    BuiltTurn = 1,
+                    Condition = MedievalConstants.ConditionMax,
+                    InspectedTurn = 0,
+                    LastRepairTurn = 0,
+                    RepairCount = 0,
+                });
+                parcel.BuildingId = id;
+            }
+            state.Buildings.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+            Assert(state.Buildings.Count == MedievalConstants.MaxBuildingCount, "maximum scene must have 384 buildings");
+            return state;
+        }
+
+        private static void CaptureView(MedievalMapView view, string path, int width, int height)
+        {
+            Assert(view != null && view.Cameras != null && view.Cameras.Length > 0, "view camera missing");
+            Assert(SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null, "no graphics device");
+            var rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4);
+            var resolved = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
+            RenderTexture prevActive = RenderTexture.active;
+            var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+            var prevTargets = new RenderTexture[view.Cameras.Length];
+            var prevRects = new Rect[view.Cameras.Length];
+            try
+            {
+                for (int i = 0; i < view.Cameras.Length; i++)
+                {
+                    Camera cam = view.Cameras[i];
+                    if (cam == null) continue;
+                    prevTargets[i] = cam.targetTexture;
+                    prevRects[i] = cam.rect;
+                    cam.targetTexture = rt;
+                    cam.rect = new Rect(0f, 0f, 1f, 1f);
+                    cam.Render();
+                }
+                Graphics.Blit(rt, resolved);
+                RenderTexture.active = resolved;
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                byte[] png = tex.EncodeToPNG();
+                File.WriteAllBytes(path, png);
+            }
+            finally
+            {
+                for (int i = 0; i < view.Cameras.Length; i++)
+                {
+                    Camera cam = view.Cameras[i];
+                    if (cam == null) continue;
+                    cam.targetTexture = prevTargets[i];
+                    cam.rect = prevRects[i];
+                }
+                RenderTexture.active = prevActive;
+                RenderTexture.ReleaseTemporary(rt);
+                RenderTexture.ReleaseTemporary(resolved);
+                UnityEngine.Object.DestroyImmediate(tex);
+            }
+        }
+
+        private static void ReadPngSize(string path, out int width, out int height)
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            Assert(bytes.Length > 24, "screenshot is empty: " + path);
+            Assert(bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47, "not a PNG: " + path);
+            width = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+            height = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+        }
+
+        private static int DistinctColors(string path)
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            var tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            try
+            {
+                Assert(tex.LoadImage(bytes), "PNG could not be decoded: " + path);
+                Color32[] px = tex.GetPixels32();
+                var seen = new HashSet<uint>();
+                for (int i = 0; i < px.Length; i += 23)
+                {
+                    uint key = ((uint)px[i].r << 16) | ((uint)px[i].g << 8) | px[i].b;
+                    seen.Add(key);
+                }
+                return seen.Count;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(tex);
+            }
+        }
+
+        private static void MeshBuilder_CombinesByDistrictAndMaterial()
+        {
+            MedievalCoreData data = LoadData();
+            MedievalState state = InitialState(data);
+            MedievalMapSnapshot snapshot = MedievalMapLayers.CaptureSnapshot(state);
+            MedievalMapMeshSet set = MedievalMapMeshBuilder.BuildScene(snapshot);
+            Assert(set.Districts.Count == 8, "expected 8 district meshes");
+            Assert(set.TotalBuildings == snapshot.Buildings.Count, "builder building count mismatch");
+            int wallStone = 0, wallWood = 0, wallBrick = 0;
+            foreach (MedievalBuildingSnapshot b in snapshot.Buildings)
+            {
+                if (b.Material == "stone") wallStone++;
+                else if (b.Material == "brick") wallBrick++;
+                else wallWood++;
+            }
+            Assert(wallStone > 0 && wallWood > 0 && wallBrick > 0, "fixture should use all three materials");
+            for (int i = 0; i < set.Districts.Count; i++)
+            {
+                MedievalDistrictMesh dm = set.Districts[i];
+                int expectedCount = 0;
+                for (int j = 0; j < snapshot.Buildings.Count; j++) if (snapshot.Buildings[j].DistrictId == dm.DistrictId) expectedCount++;
+                Assert(dm.BuildingCount == expectedCount, "district building count mismatch: " + dm.DistrictId);
+                Assert(dm.NearMesh != null && dm.FarMesh != null, "near/far mesh missing: " + dm.DistrictId);
+                Assert(dm.NearMesh.subMeshCount == dm.NearGroups.Count, "submesh count must equal material group count");
+                Assert(dm.NearGroups.Count >= 2 && dm.NearGroups.Count <= MedievalMapMeshBuilder.MaterialCategoryCount, "unexpected material group count: " + dm.DistrictId);
+                Assert(dm.NearTriangleCount > 0 && dm.FarTriangleCount > 0, "empty district mesh: " + dm.DistrictId);
+                Assert(dm.FarTriangleCount < dm.NearTriangleCount, "far mesh must be simpler: " + dm.DistrictId);
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                for (int g = 0; g < dm.NearGroups.Count; g++)
+                {
+                    MedievalMeshGroupInfo info = dm.NearGroups[g];
+                    Assert(seen.Add(info.Material), "duplicate material group " + info.Material + " in " + dm.DistrictId);
+                    Assert(info.TriangleCount > 0 && info.VertexCount > 0, "empty material group " + info.Material);
+                }
+                Assert(NearMaterialGroupsContainWall(dm.NearGroups, dm.DistrictId, snapshot), "wall material group missing");
+            }
+            MedievalMapMeshSet set2 = MedievalMapMeshBuilder.BuildScene(snapshot);
+            Assert(set2.TotalNearTriangles == set.TotalNearTriangles && set2.TotalFarTriangles == set.TotalFarTriangles, "mesh builder not deterministic");
+            Assert(set.WellCount == CountWells(snapshot), "well count mismatch");
+            Assert(set.BridgeCount > 0, "expected at least one bridge");
+            Assert(set.CartCount > 0, "expected at least one cart");
+        }
+
+        private static bool NearMaterialGroupsContainWall(List<MedievalMeshGroupInfo> groups, string districtId, MedievalMapSnapshot snapshot)
+        {
+            var expected = new HashSet<string>(StringComparer.Ordinal);
+            expected.Add("roof");
+            for (int i = 0; i < snapshot.Buildings.Count; i++)
+            {
+                MedievalBuildingSnapshot b = snapshot.Buildings[i];
+                if (b.DistrictId != districtId) continue;
+                expected.Add(b.Material == "stone" ? "stone" : b.Material == "brick" ? "brick" : "wood");
+            }
+            for (int i = 0; i < snapshot.WaterNodes.Count; i++)
+            {
+                if (snapshot.WaterNodes[i].DistrictId == districtId && snapshot.WaterNodes[i].Kind == "well")
+                {
+                    expected.Add("stone");
+                    expected.Add("wood");
+                }
+            }
+            for (int i = 0; i < groups.Count; i++) expected.Remove(groups[i].Material);
+            return expected.Count == 0;
+        }
+
+        private static int CountWells(MedievalMapSnapshot snapshot)
+        {
+            int n = 0;
+            for (int i = 0; i < snapshot.WaterNodes.Count; i++) if (snapshot.WaterNodes[i].Kind == "well") n++;
+            return n;
+        }
+
+        private static void InitialAndMaximumMaps_ReportObjectCounts()
+        {
+            MedievalCoreData data = LoadData();
+            MedievalState initial = InitialState(data);
+            MedievalState maximum = BuildMaximumState(data, initial);
+            MedievalMapSnapshot initialSnap = MedievalMapLayers.CaptureSnapshot(initial);
+            MedievalMapSnapshot maxSnap = MedievalMapLayers.CaptureSnapshot(maximum);
+            MedievalMapView view = NewView();
+            try
+            {
+                view.ShowSnapshot(initialSnap);
+                MedievalMapViewStats a = view.GetStats();
+                Assert(a.BuildingGameObjects == 0, "initial scene must not create per-building GameObjects");
+                Assert(a.NearDistrictMeshes == 8 && a.FarDistrictMeshes == 8, "expected 8 near and 8 far district meshes");
+                Assert(a.BuildingCount == 240, "initial building count mismatch");
+                Assert(a.NearTriangles > 0 && a.FarTriangles > 0 && a.FarTriangles < a.NearTriangles, "far simplification missing");
+                Note("b2.initial", "gameObjects=" + a.TotalGameObjects + ";renderers=" + a.RendererCount + ";activeRenderers=" + a.ActiveRendererCount
+                    + ";buildings=" + a.BuildingCount + ";buildingGameObjects=" + a.BuildingGameObjects + ";vertices=" + a.TotalVertices
+                    + ";triangles=" + a.TotalTriangles + ";nearTriangles=" + a.NearTriangles + ";farTriangles=" + a.FarTriangles);
+
+                view.ShowSnapshot(maxSnap);
+                MedievalMapViewStats b = view.GetStats();
+                Assert(b.BuildingGameObjects == 0, "maximum scene must not create per-building GameObjects");
+                Assert(b.NearDistrictMeshes == 8 && b.FarDistrictMeshes == 8, "expected 8 near and 8 far district meshes");
+                Assert(b.BuildingCount == 384, "maximum building count mismatch");
+                Assert(b.TotalGameObjects == a.TotalGameObjects, "object count must not grow with building count");
+                Assert(b.NearTriangles > a.NearTriangles, "maximum scene should have more near geometry");
+                Note("b2.maximum", "gameObjects=" + b.TotalGameObjects + ";renderers=" + b.RendererCount + ";activeRenderers=" + b.ActiveRendererCount
+                    + ";buildings=" + b.BuildingCount + ";buildingGameObjects=" + b.BuildingGameObjects + ";vertices=" + b.TotalVertices
+                    + ";triangles=" + b.TotalTriangles + ";nearTriangles=" + b.NearTriangles + ";farTriangles=" + b.FarTriangles);
+            }
+            finally
+            {
+                DestroyView(view);
+            }
+        }
+
+        private static void CityScreenshot_ContainsApprovedBuildingTypes()
+        {
+            List<MedievalMapTypeMapping> mappings = MedievalMapMeshBuilder.TypeMappings();
+            Assert(mappings.Count == 30, "expected 30 approved building type mappings");
+            var mapped = new HashSet<string>(StringComparer.Ordinal);
+            var families = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < mappings.Count; i++)
+            {
+                Assert(mapped.Add(mappings[i].Type), "duplicate building type mapping " + mappings[i].Type);
+                Assert(!string.IsNullOrEmpty(mappings[i].Family), "empty family for " + mappings[i].Type);
+                families.Add(mappings[i].Family);
+            }
+            for (int i = 0; i < MedievalMapMeshBuilder.ApprovedTypes.Length; i++)
+            {
+                Assert(mapped.Contains(MedievalMapMeshBuilder.ApprovedTypes[i]), "missing approved building type " + MedievalMapMeshBuilder.ApprovedTypes[i]);
+            }
+            MedievalCoreData data = LoadData();
+            MedievalState state = InitialState(data);
+            MedievalMapSnapshot snapshot = MedievalMapLayers.CaptureSnapshot(state);
+            var presentTypes = new HashSet<string>(StringComparer.Ordinal);
+            var presentFamilies = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < snapshot.Buildings.Count; i++)
+            {
+                presentTypes.Add(snapshot.Buildings[i].Type);
+                presentFamilies.Add(MedievalMapMeshBuilder.VisualFamilyOf(snapshot.Buildings[i].Type));
+            }
+            Assert(presentTypes.Count == 30, "initial city must contain all 30 approved types, found " + presentTypes.Count);
+            Assert(families.Count == MedievalMapMeshBuilder.ApprovedFamilyNames.Length, "family count mismatch");
+            for (int i = 0; i < MedievalMapMeshBuilder.ApprovedFamilyNames.Length; i++)
+            {
+                Assert(presentFamilies.Contains(MedievalMapMeshBuilder.ApprovedFamilyNames[i]), "family not present in city: " + MedievalMapMeshBuilder.ApprovedFamilyNames[i]);
+            }
+            MedievalMapView view = NewView();
+            try
+            {
+                view.ShowSnapshot(snapshot);
+                string path = Path.Combine(OutDir, "city_initial_ja.png");
+                CaptureView(view, path, 1280, 720);
+                int width, height;
+                ReadPngSize(path, out width, out height);
+                Assert(width == 1280 && height == 720, "city screenshot size mismatch");
+                long bytes = new FileInfo(path).Length;
+                Assert(bytes > 10000, "city screenshot looks empty: " + bytes);
+                int colors = DistinctColors(path);
+                Assert(colors >= 12, "city screenshot has too few colours: " + colors);
+                Note("b2.screenshot", path + ";bytes=" + bytes + ";coloursSampled=" + colors);
+                var sb = new StringBuilder();
+                sb.Append("{\n  \"types\": [\n");
+                for (int i = 0; i < mappings.Count; i++)
+                {
+                    sb.Append("    { \"type\": \"").Append(mappings[i].Type).Append("\", \"family\": \"").Append(mappings[i].Family)
+                      .Append("\", \"note\": \"").Append(Escape(MedievalMapMeshBuilder.VisualNoteOf(mappings[i].Type))).Append("\" }")
+                      .Append(i + 1 < mappings.Count ? "," : "").Append("\n");
+                }
+                sb.Append("  ]\n}\n");
+                File.WriteAllText(Path.Combine(OutDir, "building-types.json"), sb.ToString(), new UTF8Encoding(false));
+            }
+            finally
+            {
+                DestroyView(view);
+            }
+        }
+
         private static void WriteReport(List<CheckResult> results)
         {
             var sb = new StringBuilder();
@@ -256,6 +562,13 @@ namespace StatuteCity.EditorTools
                 sb.Append("    { \"name\": \"").Append(Escape(r.Name)).Append("\", \"passed\": ")
                   .Append(r.Passed ? "true" : "false").Append(", \"detail\": \"").Append(Escape(r.Detail)).Append("\" }")
                   .Append(i + 1 < results.Count ? "," : "").Append("\n");
+            }
+            sb.Append("  ],\n");
+            sb.Append("  \"details\": [\n");
+            for (int i = 0; i < Details.Count; i++)
+            {
+                sb.Append("    { \"key\": \"").Append(Escape(Details[i].Key)).Append("\", \"value\": \"")
+                  .Append(Escape(Details[i].Value)).Append("\" }").Append(i + 1 < Details.Count ? "," : "").Append("\n");
             }
             sb.Append("  ]\n}\n");
             File.WriteAllText(Path.Combine(OutDir, "selfcheck-report.json"), sb.ToString(), new UTF8Encoding(false));
