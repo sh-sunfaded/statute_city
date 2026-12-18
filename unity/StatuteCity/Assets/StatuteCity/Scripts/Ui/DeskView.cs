@@ -46,7 +46,8 @@ namespace StatuteCity.Game.Ui
         private GameObject _skipCatcher;
         private TextMeshProUGUI _title;
         private RectTransform _header;
-        private float _fakeKeyboardPx;   // -deskKeyboard PX: batch screenshots of the lifted desk (a keyboard this tall is "up")
+        private float _fakeKeyboardPx;
+        private float _imeHeight, _imeCheckedAt = -1f;   // the keyboard's height as Android reports it, polled while typing   // -deskKeyboard PX: batch screenshots of the lifted desk (a keyboard this tall is "up")
         private bool _forceSkipHint;
         private GameObject _modalBlocker;
         private RectTransform _toast;
@@ -560,6 +561,51 @@ namespace StatuteCity.Game.Ui
         /// keyboard is up, the desk is lifted until the lower of the two (the seal and its caption) clears the keyboard by a
         /// margin; it comes down when the keyboard goes. The header and the HUD stay where they are (their own camera).
         /// </summary>
+        /// <summary>
+        /// Height in pixels of the Android soft keyboard: the IME inset of the window (Android 11+), else the part of the
+        /// screen below the window's visible frame. 0 when it is hidden, off Android, or when the query fails.
+        /// </summary>
+        private static float AndroidImeHeight()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var window = activity.Call<AndroidJavaObject>("getWindow"))
+                using (var decor = window.Call<AndroidJavaObject>("getDecorView"))
+                {
+                    using (var version = new AndroidJavaClass("android.os.Build$VERSION"))
+                    {
+                        if (version.GetStatic<int>("SDK_INT") >= 30)
+                        {
+                            using (var insets = decor.Call<AndroidJavaObject>("getRootWindowInsets"))
+                            {
+                                if (insets == null) return 0f;
+                                using (var type = new AndroidJavaClass("android.view.WindowInsets$Type"))
+                                using (var ime = insets.Call<AndroidJavaObject>("getInsets", type.CallStatic<int>("ime")))
+                                {
+                                    return ime.Get<int>("bottom");
+                                }
+                            }
+                        }
+                    }
+                    using (var rect = new AndroidJavaObject("android.graphics.Rect"))
+                    {
+                        decor.Call("getWindowVisibleDisplayFrame", rect);
+                        return Mathf.Max(0, decor.Call<int>("getHeight") - rect.Get<int>("bottom"));
+                    }
+                }
+            }
+            catch (System.Exception)
+            {
+                return 0f;
+            }
+#else
+            return 0f;
+#endif
+        }
+
         private void LiftOverKeyboard()
         {
             float keyboard = 0f;
@@ -567,10 +613,17 @@ namespace StatuteCity.Game.Ui
             {
                 keyboard = _fakeKeyboardPx;
             }
-            else if (TouchScreenKeyboard.isSupported && TouchScreenKeyboard.visible && _documents.InputFocused)
+            else if (_documents.InputFocused && TouchScreenKeyboard.isSupported)
             {
-                keyboard = TouchScreenKeyboard.area.height;
-                if (keyboard <= 0f) keyboard = Screen.height * 0.5f;   // a keyboard that does not report its size: assume half
+                // TouchScreenKeyboard.area stays empty on the edge 40 neo (GameActivity), so ask Android for the IME's inset
+                // (polled a few times a second while typing); a keyboard that reports nothing is assumed to cover half
+                if (Time.unscaledTime - _imeCheckedAt > 0.2f)
+                {
+                    _imeCheckedAt = Time.unscaledTime;
+                    _imeHeight = Mathf.Max(TouchScreenKeyboard.area.height, AndroidImeHeight());
+                }
+                if (_imeHeight > 0f) keyboard = _imeHeight;
+                else if (TouchScreenKeyboard.visible) keyboard = Screen.height * 0.5f;
             }
             if (keyboard <= 0f || !_documents.Paper.Root.gameObject.activeInHierarchy)
             {
