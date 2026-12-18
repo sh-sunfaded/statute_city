@@ -146,4 +146,104 @@ namespace StatuteCity.Core.Tests
             Assert.Equal(before, reset.Body.Get("stateHash").StringValue);
         }
     }
+    public class MedievalSlmProviderProofTests
+    {
+        private sealed class CountingProvider : StatuteCity.Slm.ISlmProvider
+        {
+            public int Calls;
+            public SlmRequest LastRequest;
+            public bool Fail;
+            public string Kind;
+
+            public Task<Result<string>> GenerateAsync(SlmRequest request)
+            {
+                Calls++;
+                LastRequest = request;
+                Kind = request.Kind;
+                if (Fail) return Task.FromResult(Result<string>.Fail(ErrorCodes.Internal, "forced provider failure"));
+                if (string.Equals(request.Kind, SlmKinds.Narrate, StringComparison.Ordinal))
+                    return Task.FromResult(Result<string>.Ok("主モデルが確定事実から記録した叙述。"));
+                if (string.Equals(request.Kind, SlmKinds.Interpret, StringComparison.Ordinal))
+                    return Task.FromResult(Result<string>.Ok("{\"axis\":6,\"direction\":\"up\"}"));
+                return Task.FromResult(Result<string>.Fail(ErrorCodes.InvalidInput, "unknown kind"));
+            }
+        }
+
+        private static MedievalCoreData Data()
+        {
+            var r = MedievalCoreData.LoadEmbedded();
+            Assert.True(r.IsOk, r.IsOk ? "" : r.Error.ToString());
+            return r.Value;
+        }
+
+        [Fact]
+        public async Task PrimaryProvider_IsUsedAndStateRemainsUnchanged()
+        {
+            var data = Data();
+            var primary = new CountingProvider();
+            var options = new BridgeOptions { SlmProvider = primary, SlmTimeoutMs = 2000 };
+            using var server = new MedievalBridgeServer(data, options);
+            Assert.True(server.Start(new LockDispatcher(), null).IsOk);
+            using var client = new BridgeClient(server.Port, server.Token);
+            Assert.True((await client.Reset(31)).Ok);
+            string before = (await client.State()).Body.Get("stateHash").StringValue;
+
+            var n = await client.Narrate();
+            Assert.True(n.Ok, n.ToString());
+            Assert.Equal("primary", n.Body.Get("source").StringValue);
+            Assert.Equal("主モデルが確定事実から記録した叙述。", n.Body.Get("narration").StringValue);
+            Assert.Equal("narrate", primary.Kind);
+            Assert.Equal(1, primary.Calls);
+            Assert.Equal(before, n.Body.Get("stateHash").StringValue);
+            Assert.Equal(before, (await client.State()).Body.Get("stateHash").StringValue);
+
+            var i = await client.Interpret("井戸掘削を進める");
+            Assert.True(i.Ok, i.ToString());
+            Assert.Equal("primary", i.Body.Get("source").StringValue);
+            Assert.Equal(6, i.Body.Get("hint").Get("axis").IntValue);
+            Assert.Equal("up", i.Body.Get("hint").Get("direction").StringValue);
+            Assert.Equal("interpret", primary.Kind);
+            Assert.Equal(2, primary.Calls);
+            Assert.Equal(before, (await client.State()).Body.Get("stateHash").StringValue);
+        }
+
+        [Fact]
+        public async Task FailingPrimary_FallsBackToMedievalTemplateAndStateRemainsUnchanged()
+        {
+            var data = Data();
+            var primary = new CountingProvider { Fail = true };
+            var options = new BridgeOptions { SlmProvider = primary, SlmTimeoutMs = 2000 };
+            using var server = new MedievalBridgeServer(data, options);
+            Assert.True(server.Start(new LockDispatcher(), null).IsOk);
+            using var client = new BridgeClient(server.Port, server.Token);
+            var reset = await client.Reset(31);
+            Assert.True(reset.Ok);
+            string before = (await client.State()).Body.Get("stateHash").StringValue;
+
+            var template = new MedievalTemplateSlmProvider(data);
+            var expectedRequest = MedievalSlmPrompts.ForNarration(server.Session.State);
+            var expected = await template.GenerateAsync(expectedRequest);
+            Assert.True(expected.IsOk, expected.IsOk ? "" : expected.Error.ToString());
+
+            var n = await client.Narrate();
+            Assert.True(n.Ok, n.ToString());
+            Assert.Equal("fallback", n.Body.Get("source").StringValue);
+            Assert.Equal("error", n.Body.Get("fallbackReason").StringValue);
+            Assert.Equal(expected.Value, n.Body.Get("narration").StringValue);
+            Assert.Equal(1, primary.Calls);
+            Assert.Equal("narrate", primary.Kind);
+            Assert.Equal(before, (await client.State()).Body.Get("stateHash").StringValue);
+
+            var i = await client.Interpret("井戸掘削を進める");
+            Assert.True(i.Ok, i.ToString());
+            Assert.Equal("fallback", i.Body.Get("source").StringValue);
+            Assert.Equal("error", i.Body.Get("fallbackReason").StringValue);
+            Assert.Equal(6, i.Body.Get("hint").Get("axis").IntValue);
+            Assert.Equal("up", i.Body.Get("hint").Get("direction").StringValue);
+            Assert.Equal(2, primary.Calls);
+            Assert.Equal("interpret", primary.Kind);
+            Assert.Equal(before, (await client.State()).Body.Get("stateHash").StringValue);
+        }
+    }
+
 }
