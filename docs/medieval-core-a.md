@@ -32,7 +32,7 @@ Statute City の中世都市拡張について、実装計画 v0.1 の計画A (�
 ## タスク別 RED / GREEN 記録
 
 基本コマンドは `DOTNET_ROLL_FORWARD=Major dotnet test tests/StatuteCity.Core.Tests/StatuteCity.Core.Tests.csproj --filter FullyQualifiedName~<テストクラス> --nologo`。
-全テスト数は A1 開始前が 344 件、A9 完了後が 379 件。
+全テスト数は A1 開始前が 344 件、A9 完了後が 379 件、レビュー修正後が 380 件。
 
 ### A1 定数と状態型
 
@@ -80,7 +80,7 @@ Statute City の中世都市拡張について、実装計画 v0.1 の計画A (�
 
 - 対象: `MedievalDevelopmentSimulation.cs`、`MedievalEngine.cs`、`MedievalDevelopmentTests.cs`
 - RED: `MedievalDevelopmentTests` を追加して実行。`MedievalEngine` と `MedievalDevelopmentSimulation` がなく CS0246 で失敗。
-- GREEN: 設計書§5の順序1〜5、地区ルール、固定小数点の税と維持費、点検義務、地価、人口、需要、新築、用途転換を実装。`Development_AppliesStepsInSpecifiedOrder`、`LandValue_RespondsToAccessWaterAndPollution`、`Construction_IsDeterministicAndRespectsOneBuildingPerParcel`、`TaxesAndUpkeep_UseFixedPoint` を含め全 370 件通過。テスト側の維持費期待値を処理順に合わせて直前ターンの棟数へ修正した。
+- GREEN: 設計書§5の順序1〜5、地区ルール、固定小数点の税と維持費、点検義務、地価、人口、需要、新築、用途転換を実装。`Development_AppliesStepsInSpecifiedOrder`、`LandValue_RespondsToAccessWaterAndPollution`、`Construction_IsDeterministicAndRespectsOneBuildingPerParcel`、`TaxesAndUpkeep_UseFixedPoint` を含め全 370 件通過。テスト側の維持費期待値を処理順に合わせて直前ターンの棟数へ修正した。レビューで優先用途テンプレートを持たない地区の用途転換を拒否する `Conversion_RequiresTemplateForPreferredUse` を追加し、`Convert` が優先用途のテンプレートだけを使うよう修正した。
 - commit: `773bb992666c22dc10e01906e34db03654dc00f8`
 
 ### A8 老朽化、災害、修繕、因果記録、エンディング
@@ -94,7 +94,7 @@ Statute City の中世都市拡張について、実装計画 v0.1 の計画A (�
 
 - 対象: `MedievalEngineTests.cs`、`MedievalDeterminismTests.cs`、`TestSupport.cs`、`Fixtures/medieval-keywords.json`、`Golden/medieval-20turn-final.json`、`Golden/medieval-20turn-summary.json`
 - RED: `MedievalEngineTests` と `MedievalDeterminismTests` を追加して実行。golden がなく `FileNotFoundException` で失敗。あわせてデターミニズムテストのターン添字期待値を修正した。
-- GREEN: A専用の20ターン条文列を固定し、初期盤面は A4 の `medieval-city-seed4242.json` と一致させた。中間ターンごとに地区、建物、ネットワーク、水ノード、因果記録、災害、修繕、脱法イベントを記録し、最終状態は A4 正規JSONから生成した。`TwentyTurns_MatchFixedTestGolden` と `LegacySuiteAndLegacyBatchHashes_RemainGreen`、デターミニズム検査を含め全 379 件通過。最終 hash は `fbd3fc37ac9a382ee98b5ee433bf78e9383592d37c432ff0eb0a1e32b51f3b1e`。代表条文列で道路封鎖、水質悪化、火災、洪水、新築、修繕、用途転換、脱法イベントが発生することを確認している。
+- GREEN: A専用の20ターン条文列を固定し、初期盤面は A4 の `medieval-city-seed4242.json` と一致させた。中間ターンごとに地区、建物、ネットワーク、水ノード、因果記録、災害、修繕、脱法イベントを記録し、最終状態は A4 正規JSONから生成した。`TwentyTurns_MatchFixedTestGolden` と `LegacySuiteAndLegacyBatchHashes_RemainGreen`、デターミニズム検査を含め全 379 件通過。レビュー修正後に 380 件通過。最終 hash は `fbd3fc37ac9a382ee98b5ee433bf78e9383592d37c432ff0eb0a1e32b51f3b1e`。代表条文列で道路封鎖、水質悪化、火災、洪水、新築、修繕、用途転換、脱法イベントが発生することを確認している。
 - 注記: 代表シナリオで道路封鎖と水質悪化を条文から起こすため、A専用の `medieval-keywords.json` に `道路封鎖`、`汚水放流`、`清流復旧` を追加した。A5 の既存検査は全て通過している。
 - commit: `ab64c26065307e6d959fa3fa3e336d766dd5c93c`
 
@@ -173,7 +173,7 @@ A専用の検査用数値に基づく実装であり、本番調整は最初の�
 
 ## テスト・検査結果
 
-- `DOTNET_ROLL_FORWARD=Major dotnet test tests/StatuteCity.Core.Tests/StatuteCity.Core.Tests.csproj --nologo`: 379 件通過、失敗0、スキップ0。
+- `DOTNET_ROLL_FORWARD=Major dotnet test tests/StatuteCity.Core.Tests/StatuteCity.Core.Tests.csproj --nologo`: 380 件通過、失敗0、スキップ0。
 - `DOTNET_ROLL_FORWARD=Major UNITY=... UNITY_WRAPPER=... scripts/ci/run-checks.sh linux`: ALL GREEN。8本の batch はすべて PASS。
 - `DOTNET_ROLL_FORWARD=Major UNITY=... UNITY_WRAPPER=... scripts/ci/run-checks.sh linux-release`: ALL GREEN。8本の batch はすべて PASS。
 

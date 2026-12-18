@@ -224,6 +224,27 @@ namespace StatuteCity.Core.Tests
             Assert.Equal(before + net, s.Treasury);
         }
 
+        [Fact]
+        public void Conversion_RequiresTemplateForPreferredUse()
+        {
+            MedievalCoreData data = LoadData();
+            var gen = MedievalCityGenerator.Generate(data, 4242);
+            Assert.True(gen.IsOk);
+            MedievalState s = gen.Value;
+            MedievalDistrict outer = s.FindDistrict("outer");
+            // Outer uses "trade" as preferred use but its templates only offer "commercial".
+            outer.BaseLandValue = 50000;
+            MedievalRoadNetwork.Recompute(s, data.Balance);
+            MedievalWaterNetwork.Recompute(s, data.Balance);
+            var report = new MedievalTurnReport();
+            MedievalDevelopmentSimulation.ApplyDevelopment(s, data.Balance, 1, report);
+            Assert.True(outer.ConstructionDemand >= data.Balance.ConversionDemandThreshold);
+            for (int i = 0; i < report.ConvertedBuildingIds.Count; i++)
+            {
+                Assert.False(report.ConvertedBuildingIds[i].StartsWith("outer/", StringComparison.Ordinal));
+            }
+        }
+
         private static void AssertAtMostOneBuildingPerParcel(MedievalState s)
         {
             var seenParcels = new HashSet<string>(StringComparer.Ordinal);

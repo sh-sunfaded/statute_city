@@ -204,7 +204,7 @@ namespace StatuteCity.Core
                 if (d.ConstructionDemand < bal.ConversionDemandThreshold) continue;
                 if (d.LandValue < bal.ConversionLandValueThreshold) continue;
                 if (string.Equals(b.Use, d.PreferredUse, System.StringComparison.Ordinal)) continue;
-                if (TemplateChoices(d, d.PreferredUse).Count == 0) continue;
+                if (PreferredTemplates(d, d.PreferredUse).Count == 0) continue;
                 candidates.Add(b);
             }
             candidates.Sort((a, b) =>
@@ -229,7 +229,7 @@ namespace StatuteCity.Core
                 MedievalDistrict d = state.FindDistrict(b.DistrictId);
                 MedievalParcel parcel = state.FindParcel(b.ParcelId);
                 if (d == null || parcel == null) continue;
-                List<MedievalBuildingTemplate> choices = TemplateChoices(d, d.PreferredUse);
+                List<MedievalBuildingTemplate> choices = PreferredTemplates(d, d.PreferredUse);
                 if (choices.Count == 0) continue;
                 int pick = (int)(StableHash(state.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":convert:" + turn.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + b.Id) % (ulong)choices.Count);
                 MedievalBuildingTemplate t = choices[pick];
@@ -267,16 +267,26 @@ namespace StatuteCity.Core
 
         private static List<MedievalBuildingTemplate> TemplateChoices(MedievalDistrict d, string preferredUse)
         {
-            var matches = new List<MedievalBuildingTemplate>();
+            var matches = PreferredTemplates(d, preferredUse);
+            if (matches.Count > 0) return matches;
             var all = new List<MedievalBuildingTemplate>();
+            for (int i = 0; i < d.BuildingTemplates.Count; i++)
+            {
+                if (d.BuildingTemplates[i] != null) all.Add(d.BuildingTemplates[i]);
+            }
+            return all;
+        }
+
+        private static List<MedievalBuildingTemplate> PreferredTemplates(MedievalDistrict d, string preferredUse)
+        {
+            var matches = new List<MedievalBuildingTemplate>();
             for (int i = 0; i < d.BuildingTemplates.Count; i++)
             {
                 MedievalBuildingTemplate t = d.BuildingTemplates[i];
                 if (t == null) continue;
-                all.Add(t);
                 if (string.Equals(t.Use, preferredUse, System.StringComparison.Ordinal)) matches.Add(t);
             }
-            return matches.Count > 0 ? matches : all;
+            return matches;
         }
 
         private static bool UseMatches(MedievalDistrict d, string use)
