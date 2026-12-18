@@ -73,9 +73,11 @@ namespace StatuteCity.Game.Ui
         private readonly TextMeshProUGUI[] _districtButtons = new TextMeshProUGUI[MedievalMapLayout.DistrictIds.Length];
         private TextMeshProUGUI _cityButtonText;
         private readonly TextMeshProUGUI[] _cameraButtonTexts = new TextMeshProUGUI[4];
+        private readonly TextMeshProUGUI[] _layerButtonTexts = new TextMeshProUGUI[5];
         private readonly Button[] _districtButtonControls = new Button[MedievalMapLayout.DistrictIds.Length];
         private Button _cityButton;
         private readonly Button[] _cameraButtons = new Button[4];
+        private readonly Button[] _layerButtons = new Button[5];
         private readonly List<TextMeshProUGUI> _allTexts = new List<TextMeshProUGUI>();
         private readonly List<Button> _allButtons = new List<Button>();
         private MedievalMapLayer _layer = MedievalMapLayer.Normal;
@@ -194,7 +196,6 @@ namespace StatuteCity.Game.Ui
         public void SetLayer(MedievalMapLayer layer)
         {
             _layer = layer;
-            RefreshOverlay();
             RefreshSettings();
         }
 
@@ -202,9 +203,9 @@ namespace StatuteCity.Game.Ui
         {
             if (!_initialized) return;
             _mapCamera.Apply();
+            RefreshOverlay();
             ApplyTexts();
             LayoutUi();
-            RefreshOverlay();
             AfterCameraChanged();
         }
 
@@ -248,7 +249,6 @@ namespace StatuteCity.Game.Ui
                 _farRenderers.Add(far);
                 _renderers.Add(far);
             }
-            _overlayMeshKey = "";
             RefreshOverlay();
             _totalTriangles = CountTriangles(_meshSet.GroundMesh) + CountTriangles(_meshSet.RoadMesh)
                 + CountTriangles(_meshSet.WaterMesh) + CountTriangles(_meshSet.ShadowMesh)
@@ -298,13 +298,9 @@ namespace StatuteCity.Game.Ui
                 _overlayMesh = new Mesh { name = "LayerOverlayMesh", hideFlags = HideFlags.DontSave };
                 mf.sharedMesh = _overlayMesh;
             }
-            if (_overlayMeshKey != key)
-            {
-                _overlayMeshKey = key;
-                MedievalMapMeshBuilder.BuildOverlayMesh(Snapshot, _currentOverlay, _overlayMesh, out _overlayMaterials);
-                _overlayRenderer.sharedMaterials = _overlayMaterials != null && _overlayMaterials.Length > 0
-                    ? _overlayMaterials : new[] { MedievalMapMeshBuilder.OpaqueMaterialFallback };
-            }
+            MedievalMapMeshBuilder.BuildOverlayMesh(Snapshot, _currentOverlay, _overlayMesh, out _overlayMaterials);
+            _overlayRenderer.sharedMaterials = _overlayMaterials != null && _overlayMaterials.Length > 0
+                ? _overlayMaterials : new[] { MedievalMapMeshBuilder.OpaqueMaterialFallback };
             _overlayRenderer.gameObject.SetActive(_currentOverlay != null && _currentOverlay.Markers.Count > 0);
         }
 
@@ -380,6 +376,14 @@ namespace StatuteCity.Game.Ui
                 _allButtons.Add(_cameraButtons[i]);
                 _allTexts.Add(_cameraButtonTexts[i]);
             }
+            for (int i = 0; i < 5; i++)
+            {
+                int idx = i;
+                _layerButtons[i] = UiFactory.Button("LayerButton_" + i, _bottomPanel.Content, "", UiFonts.SansMedium, 13f, UiTheme.Ink,
+                    UiTheme.WithAlpha(UiTheme.Paper, 0.55f), () => SetLayer((MedievalMapLayer)idx), out _layerButtonTexts[i]);
+                _allButtons.Add(_layerButtons[i]);
+                _allTexts.Add(_layerButtonTexts[i]);
+            }
         }
 
         private void OnCityClicked()
@@ -405,9 +409,17 @@ namespace StatuteCity.Game.Ui
             _locale = UiSettings.Locale;
             _titleText.text = Loc("medieval.title", UiSettings.Japanese ? "中世都市地図" : "Medieval City Map");
             string layerName = Loc(LayerKeys[(int)_layer], LayerFallbacks[(int)_layer]);
-            _legendText.text = _currentOverlay != null && !string.IsNullOrEmpty(_currentOverlay.LegendKey)
-                ? Loc(_currentOverlay.LegendKey, layerName)
-                : layerName;
+            _legendText.text = layerName;
+            if (_currentOverlay != null && !string.IsNullOrEmpty(_currentOverlay.LegendKey) && UiStrings.Has(_currentOverlay.LegendKey))
+            {
+                object[] args = new object[_currentOverlay.LegendArgs.Count];
+                for (int i = 0; i < args.Length; i++) args[i] = _currentOverlay.LegendArgs[i];
+                _legendText.text = UiStrings.T(_currentOverlay.LegendKey, args);
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                _layerButtonTexts[i].text = Loc(LayerKeys[i], LayerFallbacks[i]);
+            }
             _cityButtonText.text = Loc("medieval.view.city", UiSettings.Japanese ? "全市" : "City");
             for (int i = 0; i < MedievalMapLayout.DistrictIds.Length; i++)
             {
@@ -473,22 +485,36 @@ namespace StatuteCity.Game.Ui
             float row1W = bContentW;
             float row2W = bContentW;
 
-            // row 1: camera controls on the left, layers on the right when available
-            float x = 0f;
-            float[] widths = new float[4];
+            // row 1: camera controls and the five information layers
+            float[] widths = new float[9];
             float sumW = 0f;
             for (int i = 0; i < 4; i++)
             {
                 widths[i] = Mathf.Max(48f, PreferredWidth(_cameraButtonTexts[i], _cameraButtonTexts[i].text) + 18f);
                 sumW += widths[i];
             }
-            sumW += gap * 3f;
-            if (sumW > row1W) { for (int i = 0; i < 4; i++) widths[i] = (row1W - gap * 3f) * 0.25f; }
-            x = 0f;
+            for (int i = 0; i < 5; i++)
+            {
+                widths[4 + i] = Mathf.Max(48f, PreferredWidth(_layerButtonTexts[i], _layerButtonTexts[i].text) + 18f);
+                sumW += widths[4 + i];
+            }
+            sumW += gap * 8f;
+            if (sumW > row1W)
+            {
+                float avail = row1W - gap * 8f;
+                float oldSum = sumW - gap * 8f;
+                for (int i = 0; i < 9; i++) widths[i] = avail * (widths[i] / oldSum);
+            }
+            float x = 0f;
             for (int i = 0; i < 4; i++)
             {
                 UiFactory.Place(_cameraButtons[i].GetComponent<RectTransform>(), x, 0f, widths[i], rowH);
                 x += widths[i] + gap;
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                UiFactory.Place(_layerButtons[i].GetComponent<RectTransform>(), x, 0f, widths[4 + i], rowH);
+                x += widths[4 + i] + gap;
             }
 
             // row 2: city + 8 districts
@@ -534,6 +560,13 @@ namespace StatuteCity.Game.Ui
             if (_cityButton != null && _cityButton.targetGraphic != null)
             {
                 _cityButton.targetGraphic.color = !_mapCamera.IsDistrictView ? UiTheme.Paper : UiTheme.WithAlpha(UiTheme.Paper, 0.55f);
+            }
+            for (int i = 0; i < _layerButtons.Length; i++)
+            {
+                if (_layerButtons[i] != null && _layerButtons[i].targetGraphic != null)
+                {
+                    _layerButtons[i].targetGraphic.color = (int)_layer == i ? UiTheme.Paper : UiTheme.WithAlpha(UiTheme.Paper, 0.55f);
+                }
             }
         }
 
@@ -586,6 +619,19 @@ namespace StatuteCity.Game.Ui
                 TextMeshProUGUI label = _districtLabels[i];
                 bool active = !districtView || string.Equals(_mapCamera.SelectedDistrictId, id, StringComparison.Ordinal);
                 label.gameObject.SetActive(active);
+                string baseName = DistrictDisplayName(id);
+                if (_layer == MedievalMapLayer.LandValue && Snapshot != null)
+                {
+                    for (int di = 0; di < Snapshot.Districts.Count; di++)
+                    {
+                        if (string.Equals(Snapshot.Districts[di].Id, id, StringComparison.Ordinal))
+                        {
+                            baseName = baseName + " " + Snapshot.Districts[di].LandValue.ToString(CultureInfo.InvariantCulture);
+                            break;
+                        }
+                    }
+                }
+                label.text = baseName;
                 if (!active) continue;
                 float wx, wz;
                 MedievalMapLayout.DistrictCenter(id, out wx, out wz);

@@ -59,6 +59,9 @@ namespace StatuteCity.EditorTools
             RunCheck(results, "Camera_ClampsPanZoomAndRotation", Camera_ClampsPanZoomAndRotation);
             RunCheck(results, "DistrictSelection_DoesNotChangeStateHash", DistrictSelection_DoesNotChangeStateHash);
             RunCheck(results, "CityAndDistrictScreenshots_AreDistinct", CityAndDistrictScreenshots_AreDistinct);
+            RunCheck(results, "Layers_ShowOnlySelectedInformation", Layers_ShowOnlySelectedInformation);
+            RunCheck(results, "RiskLayer_ExcludesUninspectedValues", RiskLayer_ExcludesUninspectedValues);
+            RunCheck(results, "HiddenDeteriorationAndFutureDisasters_AreNotVisible", HiddenDeteriorationAndFutureDisasters_AreNotVisible);
             WriteReport(results);
             int failures = 0;
             for (int i = 0; i < results.Count; i++) if (!results[i].Passed) failures++;
@@ -698,6 +701,213 @@ namespace StatuteCity.EditorTools
             {
                 DestroyView(view);
             }
+        }
+
+        private static string DescribeOverlay(MedievalMapOverlay o)
+        {
+            if (o == null) return "";
+            var sb = new StringBuilder();
+            sb.Append("L=").Append((int)o.Layer).Append(";K=").Append(o.LegendKey ?? "").Append('\n');
+            for (int i = 0; i < o.Markers.Count; i++)
+            {
+                MedievalOverlayMarker m = o.Markers[i];
+                sb.Append(m.Kind).Append('|').Append(m.Id).Append('|').Append(m.DistrictId).Append('|').Append(m.SubKind)
+                  .Append('|').Append(m.Shape).Append('|').Append(m.Value.ToString(CultureInfo.InvariantCulture))
+                  .Append('|').Append(m.LabelKey ?? "").Append('\n');
+            }
+            return sb.ToString();
+        }
+
+        private static string OverlayKinds(MedievalMapOverlay o)
+        {
+            var kinds = new List<string>();
+            for (int i = 0; i < o.Markers.Count; i++)
+            {
+                if (!kinds.Contains(o.Markers[i].Kind)) kinds.Add(o.Markers[i].Kind);
+            }
+            kinds.Sort(StringComparer.Ordinal);
+            return string.Join(",", kinds.ToArray());
+        }
+
+        private static void Layers_ShowOnlySelectedInformation()
+        {
+            MedievalCoreData data = LoadData();
+            MedievalState state = InitialState(data);
+            MedievalMapSnapshot snapshot = MedievalMapLayers.CaptureSnapshot(state);
+            string[] expectedKeys =
+            {
+                "medieval.legend.normal", "medieval.legend.roads", "medieval.legend.water",
+                "medieval.legend.landvalue", "medieval.legend.risk",
+            };
+            string[][] allowedKinds =
+            {
+                new string[0],
+                new[] { "road", "roadDistrict" },
+                new[] { "water", "waterDistrict" },
+                new[] { "land" },
+                new[] { "riskObserved", "riskDisaster", "riskRepair" },
+            };
+            MedievalMapView view = NewView();
+            try
+            {
+                view.ShowSnapshot(snapshot);
+                for (int l = 0; l < 5; l++)
+                {
+                    MedievalMapLayer layer = (MedievalMapLayer)l;
+                    view.SetLayer(layer);
+                    MedievalMapOverlay overlay = view.CurrentOverlay;
+                    Assert(overlay != null && overlay.Layer == layer, "overlay missing for layer " + layer);
+                    Assert(overlay.LegendKey == expectedKeys[l], "wrong legend key for layer " + layer + ": " + overlay.LegendKey);
+                    for (int i = 0; i < overlay.Markers.Count; i++)
+                    {
+                        MedievalOverlayMarker m = overlay.Markers[i];
+                        bool ok = false;
+                        for (int k = 0; k < allowedKinds[l].Length; k++) if (string.Equals(allowedKinds[l][k], m.Kind, StringComparison.Ordinal)) ok = true;
+                        Assert(ok, "layer " + layer + " exposes foreign marker kind " + m.Kind);
+                        Assert(!string.IsNullOrEmpty(m.Shape), "marker must have a non-color shape: " + layer + "/" + m.Kind);
+                        Assert(!string.IsNullOrEmpty(m.LabelKey), "marker should name a legend key: " + layer + "/" + m.Kind);
+                    }
+                    if (l != 0 && l != 4) Assert(overlay.Markers.Count > 0, "layer " + layer + " has no markers");
+                    if (l == 0) Assert(overlay.Markers.Count == 0, "normal layer must not show information markers");
+                    if (l == 3)
+                    {
+                        int landCount = 0;
+                        for (int i = 0; i < overlay.Markers.Count; i++) if (overlay.Markers[i].Kind == "land") landCount++;
+                        Assert(landCount == 8, "land value layer must have one marker per district");
+                    }
+                    string layerPath = Path.Combine(OutDir, "layer_" + layer.ToString().ToLowerInvariant() + ".png");
+                    CaptureView(view, layerPath, 1280, 720);
+                    Assert(new FileInfo(layerPath).Length > 10000, "layer screenshot too small: " + layer);
+                }
+                // Markers satisfy the overlay marker allowlist.
+                var allowed = new HashSet<string>(StringComparer.Ordinal) { "Kind", "Id", "DistrictId", "SubKind", "Shape", "Value", "LabelKey" };
+                FieldInfo[] fields = typeof(MedievalOverlayMarker).GetFields(BindingFlags.Public | BindingFlags.Instance);
+                for (int i = 0; i < fields.Length; i++) Assert(allowed.Contains(fields[i].Name), "overlay marker field not allowed: " + fields[i].Name);
+                Note("b4.layers", "normal=" + view.CurrentOverlay.Markers.Count.ToString(CultureInfo.InvariantCulture));
+            }
+            finally
+            {
+                DestroyView(view);
+            }
+        }
+
+        private static MedievalState StateWithInspectionAndHistory(MedievalCoreData data)
+        {
+            MedievalState s = InitialState(data);
+            for (int i = 0; i < s.Buildings.Count; i++)
+            {
+                if (s.Buildings[i].DistrictId == "market")
+                {
+                    s.Buildings[i].InspectedTurn = s.Turn;
+                    s.Buildings[i].Condition = 640;
+                    break;
+                }
+            }
+            s.Disasters.Add(new MedievalDisasterRecord
+            {
+                Turn = s.Turn, Kind = "fire", DistrictId = "market", ParcelId = "market/p01-00",
+                BuildingId = "market/p01-00/tavern", Risk = 777, Roll = 23, Damage = 300, Destroyed = false,
+            });
+            s.Repairs.Add(new MedievalRepairRecord
+            {
+                Turn = s.Turn, BuildingId = "market/p01-00/tavern", DistrictId = "market", Cost = 60, RestoredTo = 840,
+            });
+            return s;
+        }
+
+        private static void RiskLayer_ExcludesUninspectedValues()
+        {
+            MedievalCoreData data = LoadData();
+            MedievalState initial = InitialState(data);
+            MedievalMapSnapshot snap = MedievalMapLayers.CaptureSnapshot(initial);
+            MedievalMapOverlay risk = MedievalMapLayers.BuildOverlay(snap, MedievalMapLayer.Risk);
+            Assert(risk.Layer == MedievalMapLayer.Risk, "risk overlay layer mismatch");
+            for (int i = 0; i < risk.Markers.Count; i++)
+            {
+                Assert(risk.Markers[i].Kind != "riskObserved", "uninspected state exposed observed condition markers");
+            }
+            MedievalState hidden = initial.Clone();
+            for (int i = 0; i < hidden.Buildings.Count; i++) hidden.Buildings[i].Condition = 11;
+            MedievalMapSnapshot hiddenSnap = MedievalMapLayers.CaptureSnapshot(hidden);
+            Assert(DescribeOverlay(risk) == DescribeOverlay(MedievalMapLayers.BuildOverlay(hiddenSnap, MedievalMapLayer.Risk)), "uninspected condition changed risk layer");
+
+            MedievalState inspected = StateWithInspectionAndHistory(data);
+            MedievalMapSnapshot insSnap = MedievalMapLayers.CaptureSnapshot(inspected);
+            MedievalMapOverlay insRisk = MedievalMapLayers.BuildOverlay(insSnap, MedievalMapLayer.Risk);
+            bool sawObserved = false, sawDisaster = false, sawRepair = false;
+            for (int i = 0; i < insRisk.Markers.Count; i++)
+            {
+                MedievalOverlayMarker m = insRisk.Markers[i];
+                if (m.Kind == "riskObserved")
+                {
+                    sawObserved = true;
+                    Assert(m.Value == 640, "observed condition marker value should be the public observed condition");
+                    Assert(m.SubKind == "observed", "observed marker subkind mismatch");
+                }
+                if (m.Kind == "riskDisaster") sawDisaster = true;
+                if (m.Kind == "riskRepair") sawRepair = true;
+            }
+            Assert(sawObserved && sawDisaster && sawRepair, "risk layer must show inspected, confirmed disaster and repair information");
+            Assert(insRisk.Markers.Count == 3, "risk layer should contain only the inspected building and two confirmed history markers");
+        }
+
+        private static void HiddenDeteriorationAndFutureDisasters_AreNotVisible()
+        {
+            MedievalCoreData data = LoadData();
+            MedievalState clean = StateWithInspectionAndHistory(data);
+            MedievalState hidden = clean.Clone();
+            hidden.Seed = 777;
+            hidden.W[4] = -600;
+            hidden.Treasury = 987654;
+            hidden.Disasters[0].Risk = 999;
+            hidden.Disasters[0].Roll = 0;
+            hidden.Disasters.Add(new MedievalDisasterRecord
+            {
+                Turn = hidden.Turn + 4, Kind = "flood", DistrictId = "riverside", ParcelId = "riverside/p00-00",
+                BuildingId = "riverside/p00-00/dock", Risk = 888, Roll = 2, Damage = 250, Destroyed = false,
+            });
+            hidden.Repairs.Add(new MedievalRepairRecord
+            {
+                Turn = hidden.Turn + 4, BuildingId = "riverside/p00-00/dock", DistrictId = "riverside", Cost = 60, RestoredTo = 900,
+            });
+            for (int i = 0; i < hidden.Buildings.Count; i++)
+            {
+                if (hidden.Buildings[i].InspectedTurn == 0) hidden.Buildings[i].Condition = 0;
+            }
+            MedievalMapSnapshot a = MedievalMapLayers.CaptureSnapshot(clean);
+            MedievalMapSnapshot b = MedievalMapLayers.CaptureSnapshot(hidden);
+            Assert(MedievalMapLayers.DescribeSnapshot(a) == MedievalMapLayers.DescribeSnapshot(b), "hidden values changed public snapshot");
+            for (int l = 0; l < 5; l++)
+            {
+                MedievalMapLayer layer = (MedievalMapLayer)l;
+                Assert(DescribeOverlay(MedievalMapLayers.BuildOverlay(a, layer)) == DescribeOverlay(MedievalMapLayers.BuildOverlay(b, layer)), "hidden values changed layer " + layer);
+            }
+            MedievalMapView view = NewView();
+            try
+            {
+                view.ShowSnapshot(a);
+                view.SetLayer(MedievalMapLayer.Risk);
+                string textA = TextsOf(view);
+                view.ShowSnapshot(b);
+                view.SetLayer(MedievalMapLayer.Risk);
+                string textB = TextsOf(view);
+                Assert(textA == textB, "hidden values changed visible risk labels");
+                // also change only the risk layer on a clean view and ensure screenshots/labels stay identical
+            }
+            finally
+            {
+                DestroyView(view);
+            }
+        }
+
+        private static string TextsOf(MedievalMapView view)
+        {
+            // The scene snapshot text is already compared; include visible UI texts and layers.
+            var sb = new StringBuilder();
+            List<MedievalMapScreenRect> texts = view.GetVisibleTextRects();
+            for (int i = 0; i < texts.Count; i++) sb.Append(texts[i].Id).Append('=').Append(texts[i].Text).Append(';');
+            sb.Append("|overlay=").Append(DescribeOverlay(view.CurrentOverlay));
+            return sb.ToString();
         }
 
         private static void WriteReport(List<CheckResult> results)

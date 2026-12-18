@@ -548,11 +548,236 @@ namespace StatuteCity.Game.Ui
             return result;
         }
 
-        /// <summary>Builds the layer overlay mesh (stub until task B4).</summary>
+        private static readonly Color OverlayRoad = new Color(0.70f, 0.27f, 0.20f, 1f);
+        private static readonly Color OverlayWater = new Color(0.24f, 0.42f, 0.52f, 1f);
+        private static readonly Color OverlayLand = new Color(0.45f, 0.30f, 0.18f, 1f);
+        private static readonly Color OverlayRisk = new Color(0.48f, 0.18f, 0.16f, 1f);
+        private static readonly Color OverlaySafe = new Color(0.36f, 0.45f, 0.30f, 1f);
+
+        private static void AddOverlayShape(GeometryBuilder b, float x, float z, float y, string shape, Color color, float value, float yaw)
+        {
+            int cat = 0;
+            switch (shape)
+            {
+                case "pillar":
+                    {
+                        float h = 5f + Mathf.Clamp(value / 800f, 0f, 18f);
+                        b.AddBox(x, z, 2.4f, 2.4f, y, h, 0f, color, cat);
+                        b.AddBox(x, z, 3.0f, 3.0f, y + h, 0.8f, 0f, color, cat);
+                        break;
+                    }
+                case "cross":
+                    b.AddBox(x, z, 7.0f, 0.9f, y, 1.1f, 45f, color, cat);
+                    b.AddBox(x, z, 0.9f, 7.0f, y, 1.1f, 45f, color, cat);
+                    break;
+                case "arch":
+                    b.AddBox(x - 2.4f, z, 0.9f, 0.9f, y, 4.0f, yaw, color, cat);
+                    b.AddBox(x + 2.4f, z, 0.9f, 0.9f, y, 4.0f, yaw, color, cat);
+                    b.AddBox(x, z, 5.7f, 0.9f, y + 3.4f, 0.8f, yaw, color, cat);
+                    break;
+                case "gap":
+                    b.AddBox(x - 2.6f, z, 1.0f, 1.0f, y, 3.0f, yaw, color, cat);
+                    b.AddBox(x + 2.6f, z, 1.0f, 1.0f, y, 3.0f, yaw, color, cat);
+                    break;
+                case "ring":
+                    for (int k = 0; k < 8; k++)
+                    {
+                        float a = k * 45f * Mathf.Deg2Rad;
+                        b.AddBox(x + Mathf.Cos(a) * 4.2f, z + Mathf.Sin(a) * 4.2f, 1.3f, 1.3f, y, 2.6f, k * 45f, color, cat);
+                    }
+                    break;
+                case "hollowCircle":
+                    for (int k = 0; k < 6; k++)
+                    {
+                        float a = k * 60f * Mathf.Deg2Rad;
+                        b.AddBox(x + Mathf.Cos(a) * 3.2f, z + Mathf.Sin(a) * 3.2f, 1.0f, 1.0f, y, 1.6f, 0f, color, cat);
+                    }
+                    break;
+                case "circle":
+                case "disc":
+                    b.AddBox(x, z, 6.8f, 6.8f, y, 0.5f, 0f, color, cat);
+                    b.AddBox(x, z, 4.6f, 4.6f, y + 0.5f, 0.5f, 0f, color, cat);
+                    if (shape == "disc")
+                    {
+                        b.AddBox(x, z, 1.4f, 1.4f, y + 1.0f, 3.0f + Mathf.Clamp(value / 500f, 0f, 4f), 0f, color, cat);
+                    }
+                    break;
+                case "diamond":
+                    b.AddBox(x, z, 6.4f, 6.4f, y, 0.7f, 45f, color, cat);
+                    b.AddBox(x, z, 3.4f, 3.4f, y + 0.7f, 1.6f, 45f, color, cat);
+                    break;
+                case "triangle":
+                    b.AddBox(x, z - 1.8f, 7.0f, 0.8f, y, 1.0f, 0f, color, cat);
+                    b.AddBox(x - 2.4f, z + 0.8f, 0.8f, 5.6f, y, 1.0f, 28f, color, cat);
+                    b.AddBox(x + 2.4f, z + 0.8f, 0.8f, 5.6f, y, 1.0f, -28f, color, cat);
+                    break;
+                case "hexagon":
+                    for (int k = 0; k < 6; k++)
+                    {
+                        float a = k * 60f * Mathf.Deg2Rad;
+                        b.AddBox(x + Mathf.Cos(a) * 3.8f, z + Mathf.Sin(a) * 3.8f, 1.2f, 1.2f, y, 2.2f, k * 60f, color, cat);
+                    }
+                    break;
+                case "flame":
+                    b.AddBox(x, z, 2.6f, 2.6f, y, 4.0f, 0f, color, cat);
+                    b.AddBox(x, z, 1.6f, 1.6f, y + 4.0f, 3.6f, 45f, color, cat);
+                    b.AddBox(x, z, 0.8f, 0.8f, y + 7.2f, 2.0f, 0f, color, cat);
+                    break;
+                case "wave":
+                    b.AddBox(x, z - 1.4f, 7.4f, 0.9f, y, 0.9f, 20f, color, cat);
+                    b.AddBox(x, z + 1.4f, 7.4f, 0.9f, y, 0.9f, -20f, color, cat);
+                    b.AddBox(x, z, 7.0f, 0.8f, y + 1.8f, 0.8f, 15f, color, cat);
+                    break;
+                case "square":
+                    b.AddBox(x, z, 4.6f, 4.6f, y, 2.0f, 45f, color, cat);
+                    break;
+                case "post":
+                    b.AddBox(x, z, 1.5f, 1.5f, y, 5.0f, 0f, color, cat);
+                    b.AddBox(x, z, 2.6f, 2.6f, y + 5.0f, 0.8f, 0f, color, cat);
+                    break;
+                default:
+                    b.AddBox(x, z, 3.0f, 3.0f, y, 2.4f, yaw, color, cat);
+                    break;
+            }
+        }
+
+        private static Color OverlayColor(MedievalOverlayMarker m)
+        {
+            if (m.Kind == "road") return OverlayRoad;
+            if (m.Kind == "roadDistrict") return m.SubKind == "isolated" ? OverlayRoad : OverlayLand;
+            if (m.Kind == "water" || m.Kind == "waterDistrict") return OverlayWater;
+            if (m.Kind == "land") return OverlayLand;
+            if (m.Kind == "riskObserved") return OverlaySafe;
+            if (m.Kind == "riskDisaster") return OverlayRisk;
+            if (m.Kind == "riskRepair") return OverlayLand;
+            return UiTheme.Ink;
+        }
+
+        /// <summary>
+        /// Builds one merged overlay mesh for the selected layer from its public markers. Shapes, not just colours,
+        /// distinguish states; only the selected layer's markers are present.
+        /// </summary>
         public static void BuildOverlayMesh(MedievalMapSnapshot snapshot, MedievalMapOverlay overlay, Mesh mesh, out Material[] materials)
         {
-            if (mesh != null) mesh.Clear();
+            if (mesh == null) { materials = new[] { OpaqueMaterials[0] }; return; }
+            mesh.Clear();
             materials = new[] { OpaqueMaterials[0] };
+            if (snapshot == null || overlay == null || overlay.Markers.Count == 0) return;
+            var builder = new GeometryBuilder();
+            for (int i = 0; i < overlay.Markers.Count; i++)
+            {
+                MedievalOverlayMarker m = overlay.Markers[i];
+                float x = 0f, z = 0f, y = 22f;
+                float yaw = 0f;
+                bool placed = false;
+                if (m.Kind == "road")
+                {
+                    for (int r = 0; r < snapshot.Roads.Count; r++)
+                    {
+                        if (!string.Equals(snapshot.Roads[r].Id, m.Id, StringComparison.Ordinal)) continue;
+                        float x0, z0, x1, z1;
+                        MedievalMapLayout.DistrictCenter(snapshot.Roads[r].From, out x0, out z0);
+                        MedievalMapLayout.DistrictCenter(snapshot.Roads[r].To, out x1, out z1);
+                        x = (x0 + x1) * 0.5f;
+                        z = (z0 + z1) * 0.5f;
+                        yaw = Mathf.Atan2(x1 - x0, z1 - z0) * Mathf.Rad2Deg;
+                        placed = true;
+                        break;
+                    }
+                }
+                else if (m.Kind == "roadDistrict" || m.Kind == "land" || m.Kind == "waterDistrict")
+                {
+                    float cx, cz;
+                    MedievalMapLayout.DistrictCenter(m.DistrictId, out cx, out cz);
+                    YawOffset(m.Id, out float ox, out float oz);
+                    x = cx + ox * 0.55f;
+                    z = cz + oz * 0.55f;
+                    if (m.Kind == "land")
+                    {
+                        x = cx - 32f;
+                        z = cz + 26f;
+                    }
+                    placed = true;
+                }
+                else if (m.Kind == "water")
+                {
+                    for (int w = 0; w < snapshot.WaterNodes.Count; w++)
+                    {
+                        if (!string.Equals(snapshot.WaterNodes[w].Id, m.Id, StringComparison.Ordinal)) continue;
+                        float cx, cz;
+                        MedievalMapLayout.DistrictCenter(m.DistrictId, out cx, out cz);
+                        uint h = MedievalMapLayout.StableHash(m.Id);
+                        x = cx + (((h & 0xFF) / 255f) - 0.5f) * 58f;
+                        z = cz + ((((h >> 8) & 0xFF) / 255f) - 0.5f) * 42f;
+                        placed = true;
+                        break;
+                    }
+                }
+                else if (m.Kind == "riskObserved" || m.Kind == "riskDisaster" || m.Kind == "riskRepair")
+                {
+                    string buildingId = m.Id;
+                    int at = buildingId.IndexOf('@');
+                    if (at > 0) buildingId = buildingId.Substring(0, at);
+                    for (int b = 0; b < snapshot.Buildings.Count; b++)
+                    {
+                        if (!string.Equals(snapshot.Buildings[b].Id, buildingId, StringComparison.Ordinal)) continue;
+                        MedievalParcelPose pose = MedievalMapLayout.ParcelPose(snapshot.Buildings[b].ParcelId);
+                        x = pose.X;
+                        z = pose.Z;
+                        placed = true;
+                        break;
+                    }
+                }
+                if (!placed) continue;
+                AddOverlayShape(builder, x, z, y, m.Shape, OverlayColor(m), m.Value, yaw);
+            }
+            var built = builder.Build(out materials, out _, out _, out _);
+            mesh.indexFormat = built.indexFormat;
+            mesh.SetVertices(new List<Vector3>());
+            // copy built mesh data
+            mesh.SetVertices(GetVertices(built));
+            mesh.SetNormals(GetNormals(built));
+            mesh.SetUVs(0, GetUvs(built));
+            mesh.SetColors(GetColors(built));
+            mesh.subMeshCount = built.subMeshCount;
+            for (int s = 0; s < built.subMeshCount; s++) mesh.SetTriangles(built.GetTriangles(s), s);
+            mesh.RecalculateBounds();
+            DestroyImmediateSafe(built);
+        }
+
+        private static void DestroyImmediateSafe(UnityEngine.Object o)
+        {
+            if (o == null) return;
+            if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o);
+        }
+
+        private static List<Vector3> GetVertices(Mesh m)
+        {
+            var l = new List<Vector3>(); m.GetVertices(l); return l;
+        }
+
+        private static List<Vector3> GetNormals(Mesh m)
+        {
+            var l = new List<Vector3>(); m.GetNormals(l); return l;
+        }
+
+        private static List<Vector2> GetUvs(Mesh m)
+        {
+            var l = new List<Vector2>(); m.GetUVs(0, l); return l;
+        }
+
+        private static List<Color> GetColors(Mesh m)
+        {
+            var l = new List<Color>(); m.GetColors(l); return l;
+        }
+
+        private static void YawOffset(string id, out float ox, out float oz)
+        {
+            uint h = MedievalMapLayout.StableHash(id);
+            float a = ((h & 0xFF) / 255f) * Mathf.PI * 2f;
+            float r = 0.55f + (((h >> 8) & 0xFF) / 255f) * 0.35f;
+            ox = Mathf.Cos(a) * r;
+            oz = Mathf.Sin(a) * r;
         }
 
         private static float FamilyFootprintWidth(string family, string type)

@@ -132,6 +132,7 @@ namespace StatuteCity.Game.Ui
         public MedievalMapLayer Layer;
         public List<MedievalOverlayMarker> Markers = new List<MedievalOverlayMarker>();
         public string LegendKey;
+        public List<int> LegendArgs = new List<int>();
     }
 
     public static class MedievalMapLayers
@@ -348,10 +349,166 @@ namespace StatuteCity.Game.Ui
             return sb.ToString();
         }
 
-        /// <summary>Builds the information markers and legend key for one layer (stub until task B4).</summary>
+        /// <summary>
+        /// Builds the information markers and legend data for exactly one layer from the public snapshot only.
+        /// Normal is quiet; Roads, Water, LandValue and Risk expose only their own marker kinds. Risk uses only observed
+        /// conditions (ObservedCondition), confirmed disasters and confirmed repairs; no uninspected Condition, internal
+        /// Risk/Roll, future events or PRNG state can reach it.
+        /// </summary>
         public static MedievalMapOverlay BuildOverlay(MedievalMapSnapshot snapshot, MedievalMapLayer layer)
         {
-            return new MedievalMapOverlay { Layer = layer };
+            var overlay = new MedievalMapOverlay { Layer = layer };
+            if (layer == MedievalMapLayer.Normal)
+            {
+                overlay.LegendKey = "medieval.legend.normal";
+                return overlay;
+            }
+            if (snapshot == null) return overlay;
+            if (layer == MedievalMapLayer.Roads)
+            {
+                overlay.LegendKey = "medieval.legend.roads";
+                int blocked = 0, bridges = 0, isolated = 0;
+                for (int i = 0; i < snapshot.Roads.Count; i++)
+                {
+                    MedievalRoadSnapshot r = snapshot.Roads[i];
+                    if (r.IsBridge && !r.BridgeIntact)
+                    {
+                        bridges++;
+                        overlay.Markers.Add(new MedievalOverlayMarker { Kind = "road", Id = r.Id, DistrictId = r.From, SubKind = "brokenBridge", Shape = "gap", Value = 1, LabelKey = overlay.LegendKey });
+                    }
+                    else if (r.IsBridge)
+                    {
+                        bridges++;
+                        overlay.Markers.Add(new MedievalOverlayMarker { Kind = "road", Id = r.Id, DistrictId = r.From, SubKind = "bridge", Shape = "arch", Value = 1, LabelKey = overlay.LegendKey });
+                    }
+                    else if (r.Blocked)
+                    {
+                        blocked++;
+                        overlay.Markers.Add(new MedievalOverlayMarker { Kind = "road", Id = r.Id, DistrictId = r.From, SubKind = "blocked", Shape = "cross", Value = 1, LabelKey = overlay.LegendKey });
+                    }
+                }
+                for (int i = 0; i < snapshot.Districts.Count; i++)
+                {
+                    MedievalDistrictSnapshot d = snapshot.Districts[i];
+                    if (!d.RoadConnected) isolated++;
+                    overlay.Markers.Add(new MedievalOverlayMarker
+                    {
+                        Kind = "roadDistrict", Id = d.Id, DistrictId = d.Id,
+                        SubKind = d.RoadConnected ? "connected" : "isolated",
+                        Shape = d.RoadConnected ? "post" : "ring",
+                        Value = d.RoadCapacity, LabelKey = overlay.LegendKey,
+                    });
+                }
+                overlay.LegendArgs.Add(blocked); overlay.LegendArgs.Add(bridges); overlay.LegendArgs.Add(isolated);
+                return overlay;
+            }
+            if (layer == MedievalMapLayer.Water)
+            {
+                overlay.LegendKey = "medieval.legend.water";
+                int shortage = 0, polluted = 0;
+                for (int i = 0; i < snapshot.WaterNodes.Count; i++)
+                {
+                    MedievalWaterNodeSnapshot w = snapshot.WaterNodes[i];
+                    if (string.Equals(w.Kind, "well", StringComparison.Ordinal))
+                    {
+                        overlay.Markers.Add(new MedievalOverlayMarker
+                        {
+                            Kind = "water", Id = w.Id, DistrictId = w.DistrictId,
+                            SubKind = w.Supply <= 0 ? "dryWell" : "well",
+                            Shape = w.Supply <= 0 ? "hollowCircle" : "circle",
+                            Value = w.Supply, LabelKey = overlay.LegendKey,
+                        });
+                    }
+                    else
+                    {
+                        overlay.Markers.Add(new MedievalOverlayMarker
+                        {
+                            Kind = "water", Id = w.Id, DistrictId = w.DistrictId,
+                            SubKind = w.Pollution > 0 ? "pollutedChannel" : "channel",
+                            Shape = w.Pollution > 0 ? "diamond" : "wave",
+                            Value = w.Pollution, LabelKey = overlay.LegendKey,
+                        });
+                    }
+                }
+                for (int i = 0; i < snapshot.Districts.Count; i++)
+                {
+                    MedievalDistrictSnapshot d = snapshot.Districts[i];
+                    if (d.WaterShortage > 0)
+                    {
+                        shortage++;
+                        overlay.Markers.Add(new MedievalOverlayMarker { Kind = "waterDistrict", Id = d.Id, DistrictId = d.Id, SubKind = "shortage", Shape = "triangle", Value = d.WaterShortage, LabelKey = overlay.LegendKey });
+                    }
+                    if (d.WaterPollution > 0)
+                    {
+                        polluted++;
+                        overlay.Markers.Add(new MedievalOverlayMarker { Kind = "waterDistrict", Id = d.Id, DistrictId = d.Id, SubKind = "pollution", Shape = "hexagon", Value = d.WaterPollution, LabelKey = overlay.LegendKey });
+                    }
+                }
+                overlay.LegendArgs.Add(shortage); overlay.LegendArgs.Add(polluted);
+                return overlay;
+            }
+            if (layer == MedievalMapLayer.LandValue)
+            {
+                overlay.LegendKey = "medieval.legend.landvalue";
+                int min = int.MaxValue, max = int.MinValue;
+                for (int i = 0; i < snapshot.Districts.Count; i++)
+                {
+                    MedievalDistrictSnapshot d = snapshot.Districts[i];
+                    if (d.LandValue < min) min = d.LandValue;
+                    if (d.LandValue > max) max = d.LandValue;
+                    overlay.Markers.Add(new MedievalOverlayMarker
+                    {
+                        Kind = "land", Id = d.Id, DistrictId = d.Id, SubKind = "value", Shape = "pillar",
+                        Value = d.LandValue, LabelKey = overlay.LegendKey,
+                    });
+                }
+                if (min == int.MaxValue) min = 0;
+                if (max == int.MinValue) max = 0;
+                overlay.LegendArgs.Add(min); overlay.LegendArgs.Add(max);
+                return overlay;
+            }
+            if (layer == MedievalMapLayer.Risk)
+            {
+                overlay.LegendKey = "medieval.legend.risk";
+                int observed = 0;
+                for (int i = 0; i < snapshot.Buildings.Count; i++)
+                {
+                    MedievalBuildingSnapshot b = snapshot.Buildings[i];
+                    if (!b.ObservedCondition.HasValue) continue;
+                    observed++;
+                    overlay.Markers.Add(new MedievalOverlayMarker
+                    {
+                        Kind = "riskObserved", Id = b.Id, DistrictId = b.DistrictId, SubKind = "observed", Shape = "disc",
+                        Value = b.ObservedCondition.Value, LabelKey = overlay.LegendKey,
+                    });
+                }
+                for (int i = 0; i < snapshot.Disasters.Count; i++)
+                {
+                    MedievalDisasterEventSnapshot d = snapshot.Disasters[i];
+                    overlay.Markers.Add(new MedievalOverlayMarker
+                    {
+                        Kind = "riskDisaster", Id = d.BuildingId + "@" + d.Turn.ToString(CultureInfo.InvariantCulture) + ":" + d.Kind,
+                        DistrictId = d.DistrictId, SubKind = d.Kind,
+                        Shape = string.Equals(d.Kind, "fire", StringComparison.Ordinal) ? "flame" : "wave",
+                        Value = d.Damage, LabelKey = overlay.LegendKey,
+                    });
+                }
+                for (int i = 0; i < snapshot.Repairs.Count; i++)
+                {
+                    MedievalRepairEventSnapshot r = snapshot.Repairs[i];
+                    overlay.Markers.Add(new MedievalOverlayMarker
+                    {
+                        Kind = "riskRepair", Id = r.BuildingId + "@" + r.Turn.ToString(CultureInfo.InvariantCulture),
+                        DistrictId = r.DistrictId, SubKind = "repair", Shape = "square",
+                        Value = r.Cost, LabelKey = overlay.LegendKey,
+                    });
+                }
+                overlay.LegendArgs.Add(observed);
+                overlay.LegendArgs.Add(snapshot.Disasters.Count);
+                overlay.LegendArgs.Add(snapshot.Repairs.Count);
+                return overlay;
+            }
+            return overlay;
         }
 
         public static string LayerNameKey(MedievalMapLayer layer)
