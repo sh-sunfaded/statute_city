@@ -32,9 +32,9 @@
     { "key": "b3.screenshots", "value": "/home/user/RiderProjects/statute_city/out/medieval-map/city_ja.png;/home/user/RiderProjects/statute_city/out/medieval-map/district_market_ja.png;diffPixels=607677" },
     { "key": "b4.layers", "value": "normal=0" },
     { "key": "b4.riskScreenshot", "value": "/home/user/RiderProjects/statute_city/out/medieval-map/risk_inspected_ja.png" },
-    { "key": "b5.initial", "value": "objects=90;activeRenderers=12;avgMs=0.298;p95Ms=1.313;fps=3355.7" },
-    { "key": "b5.maximum", "value": "objects=90;activeRenderers=12;avgMs=0.297;p95Ms=1.331;fps=3370.1" },
-    { "key": "b5.pcTarget", "value": "initialFps=4210.6;maximumFps=4044.1;mode=Editor;backend=OpenGLCore;target=60fps;releaseMeasured=false;mobileMeasured=false" },
+    { "key": "b5.initial", "value": "objects=90;activeRenderers=12;avgMs=0.311;p95Ms=1.340;fps=3217.9" },
+    { "key": "b5.maximum", "value": "objects=90;activeRenderers=12;avgMs=0.292;p95Ms=1.368;fps=3420.3" },
+    { "key": "b5.pcTarget", "value": "initialFps=4492.3;maximumFps=4048.0;mode=Editor;backend=OpenGLCore;target=60fps;releaseMeasured=false;mobileMeasured=false" },
     { "key": "b6.strings", "value": "enKeys=171;jaKeys=171;legacyKeys=147" },
     { "key": "b6.labels", "value": "checkedCombos=270;screenshots=60;saved=/home/user/RiderProjects/statute_city/out/medieval-map" },
     { "key": "b6.legacy", "value": "legacy files and default locale unchanged" }

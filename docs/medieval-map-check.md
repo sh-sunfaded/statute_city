@@ -209,8 +209,8 @@ Editor 自己検査の `MedievalMapMetrics.Measure` で、同一のカメラ条�
 
 - 実行環境: Unity `6000.3.28f1`、Editor (batchmode)、Linux 7.3 NixOS 26.11 64bit、16 論理プロセッサ、グラフィックス `AMD Radeon 860M Graphics (radeonsi, krackan1, ACO, DRM 3.64, 7.3.4)`、バックエンド `OpenGLCore`
 - 描画条件: 1280x720、MSAAなし (antiAliasing=1)、計測中のみ `QualitySettings.vSyncCount=0`、`Application.targetFrameRate=-1`、目標60fps
-- 初期240棟: GameObject 90、建物用 GameObject 0、Renderer 20、有効 Renderer 12、近景三角形 10220、遠景三角形 4016、平均 `0.2980` ms、最短 `0.0814` ms、P95 `1.3130` ms、最大 `1.4448` ms、`3355.66` fps
-- 最大384棟: GameObject 90、建物用 GameObject 0、Renderer 20、有効 Renderer 12、近景三角形 16186、遠景三角形 6320、平均 `0.2967` ms、最短 `0.0855` ms、P95 `1.3314` ms、最大 `1.5179` ms、`3370.08` fps
+- 初期240棟: GameObject 90、建物用 GameObject 0、Renderer 20、有効 Renderer 12、近景三角形 10220、遠景三角形 4016、平均 `0.3108` ms、最短 `0.0803` ms、P95 `1.3395` ms、最大 `1.4654` ms、`3217.92` fps
+- 最大384棟: GameObject 90、建物用 GameObject 0、Renderer 20、有効 Renderer 12、近景三角形 16186、遠景三角形 6320、平均 `0.2924` ms、最短 `0.0853` ms、P95 `1.3679` ms、最大 `1.4524` ms、`3420.31` fps
 - 判定: Editor の同一PC条件で平均 fps が60以上。`PcScene_Meets60FpsTarget` は pass。
 - 未測定: リリース版プレイヤーの性能、実機モバイル45fps、他PC。Editor の数値はリリース版の達成を意味しない。モバイル実機計測は C6 に残す。
 

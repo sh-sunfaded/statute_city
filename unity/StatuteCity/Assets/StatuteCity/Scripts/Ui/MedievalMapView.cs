@@ -241,6 +241,9 @@ namespace StatuteCity.Game.Ui
         private void RebuildScene()
         {
             if (_sceneRoot != null) DestroyObject(_sceneRoot.gameObject);
+            _overlayRenderer = null;
+            _overlayMesh = null;
+            _overlayMaterials = null;
             var sceneGo = new GameObject("MedievalMapScene");
             sceneGo.transform.SetParent(transform, false);
             _sceneRoot = sceneGo.transform;
@@ -774,6 +777,39 @@ namespace StatuteCity.Game.Ui
                 list.Add(_buttonRects[i]);
             }
             return list;
+        }
+
+        /// <summary>Checks that visible text fits its laid-out box at the current text scale and locale.</summary>
+        public List<string> GetTextFitIssues()
+        {
+            var issues = new List<string>();
+            CheckTextFit(_titleText, _titleRect, false, "title", issues);
+            CheckTextFit(_legendText, _legendRect, true, "legend", issues);
+            for (int i = 0; i < _districtLabels.Length; i++)
+            {
+                if (_labelActive[i] && _districtLabels[i] != null && _districtLabels[i].gameObject.activeSelf)
+                    CheckTextFit(_districtLabels[i], _labelRects[i], false, "label:" + MedievalMapLayout.DistrictIds[i], issues);
+            }
+            for (int i = 0; i < _allButtons.Count; i++)
+            {
+                Button b = _allButtons[i];
+                if (b == null || !b.gameObject.activeInHierarchy) continue;
+                TextMeshProUGUI t = b.GetComponentInChildren<TextMeshProUGUI>();
+                if (t != null)
+                {
+                    MedievalMapScreenRect r = _buttonRects[i];
+                    CheckTextFit(t, new MedievalMapScreenRect { Id = r.Id, X = r.X + 4f, Y = r.Y + 4f, Width = Mathf.Max(1f, r.Width - 8f), Height = Mathf.Max(1f, r.Height - 8f) }, false, "buttontext:" + b.gameObject.name, issues);
+                }
+            }
+            return issues;
+        }
+
+        private static void CheckTextFit(TextMeshProUGUI text, MedievalMapScreenRect rect, bool wrap, string id, List<string> issues)
+        {
+            if (text == null || string.IsNullOrEmpty(text.text)) return;
+            Vector2 pref = text.GetPreferredValues(text.text, wrap ? rect.Width : 0f, 0f);
+            if (pref.x > rect.Width + 0.5f) issues.Add(id + " width " + pref.x.ToString("0.0", CultureInfo.InvariantCulture) + " > " + rect.Width.ToString("0.0", CultureInfo.InvariantCulture));
+            if (pref.y > rect.Height + 0.5f) issues.Add(id + " height " + pref.y.ToString("0.0", CultureInfo.InvariantCulture) + " > " + rect.Height.ToString("0.0", CultureInfo.InvariantCulture));
         }
 
         private static void CountTransforms(Transform t, ref int total)

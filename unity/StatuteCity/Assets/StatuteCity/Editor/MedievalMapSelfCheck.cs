@@ -1202,6 +1202,8 @@ namespace StatuteCity.EditorTools
                 Assert(c.X >= -1f && c.Y >= -1f && c.XMax <= cw + 1f && c.YMax <= ch + 1f, "control outside screen: " + context + "/" + c.Id);
                 for (int j = i + 1; j < controls.Count; j++) Assert(!c.Overlaps(controls[j], 0.5f), "controls overlap: " + context + " " + c.Id + " vs " + controls[j].Id);
             }
+            List<string> issues = view.GetTextFitIssues();
+            Assert(issues.Count == 0, "text overflow: " + context + " " + string.Join("; ", issues.ToArray()));
         }
 
         private static void Labels_FitAtAllApprovedTextScales()
