@@ -426,6 +426,186 @@ namespace StatuteCity.Core.Tests
             Assert.True(report.Scenarios.All(s => s.Ok));
         }
 
+        private sealed class TamperingProxy : IDisposable
+        {
+            private readonly BridgeServer _real;
+            private readonly MiniHttpServer _fake;
+            private readonly BridgeClient _client;
+            private readonly bool _tamperFirstLaw;
+            private readonly bool _dropFirstLawHash;
+            private int _lawCount;
+
+            public TamperingProxy(string bridgeJsonPath, bool tamperFirstLaw, bool dropFirstLawHash = false)
+            {
+                _tamperFirstLaw = tamperFirstLaw;
+                _dropFirstLawHash = dropFirstLawHash;
+                _real = new BridgeServer(DefaultEngine(), new BridgeOptions());
+                var started = _real.Start(new LockDispatcher(), null);
+                Assert.True(started.IsOk, started.IsOk ? "" : started.Error.ToString());
+                _client = new BridgeClient(_real.Port, _real.Token);
+                var options = new BridgeOptions { Token = "proxy-token" };
+                _fake = new MiniHttpServer(options, new BridgeLog(100), Handle);
+                string err = _fake.Start(0);
+                Assert.Null(err);
+                Assert.Null(BridgeFile.Write(bridgeJsonPath, _fake.Port, options.Token));
+            }
+
+            private async Task<HttpResponseData> Handle(HttpRequestData req)
+            {
+                string path = req.Path;
+                if (req.Query.Count > 0)
+                {
+                    var parts = new System.Collections.Generic.List<string>();
+                    foreach (var kv in req.Query) parts.Add(kv.Key + "=" + kv.Value);
+                    path += "?" + string.Join("&", parts);
+                }
+                string body = req.Body == null || req.Body.Length == 0 ? null : new UTF8Encoding(false).GetString(req.Body);
+                HttpMethod method = string.Equals(req.Method, "POST", StringComparison.Ordinal) ? HttpMethod.Post : HttpMethod.Get;
+                BridgeResponse resp = await _client.Send(method, path, body).ConfigureAwait(false);
+                string raw = resp.Raw ?? "";
+                if ((_tamperFirstLaw || _dropFirstLawHash) && string.Equals(req.Path, "/law", StringComparison.Ordinal) && _lawCount++ == 0)
+                {
+                    const string key = "\"stateHash\":\"";
+                    int p = raw.IndexOf(key, StringComparison.Ordinal);
+                    if (p >= 0)
+                    {
+                        int start = p + key.Length;
+                        if (_dropFirstLawHash)
+                        {
+                            int valueEnd = raw.IndexOf('"', start);
+                            int comma = p > 0 && raw[p - 1] == ',' ? p - 1 : p;
+                            if (valueEnd > start)
+                            {
+                                int end = valueEnd + 1;
+                                if (raw[p - 1] == ',') raw = raw.Substring(0, comma) + raw.Substring(end);
+                                else raw = raw.Substring(0, comma) + raw.Substring(end);
+                            }
+                        }
+                        else if (start + 64 <= raw.Length)
+                        {
+                            raw = raw.Substring(0, start) + new string('0', 64) + raw.Substring(start + 64);
+                        }
+                    }
+                }
+                return new HttpResponseData { Status = resp.Status, Body = new UTF8Encoding(false).GetBytes(raw) };
+            }
+
+            public void Dispose()
+            {
+                _client.Dispose();
+                _fake.Dispose();
+                _real.Dispose();
+            }
+        }
+
+        [Fact]
+        public async Task SeparateProcessComparison_DetectsIntermediateTurnHashMismatch()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "sc-t5-mid-" + Guid.NewGuid().ToString("N"));
+            string scenDir = Path.Combine(dir, "scenarios");
+            Directory.CreateDirectory(scenDir);
+            try
+            {
+                File.Copy(Path.Combine(TestSupport.RepoRoot, "tests", "batch", "06-reproducible.json"), Path.Combine(scenDir, "06-reproducible.json"));
+                string bridgeJson = Path.Combine(dir, "proxy.json");
+                using var proxy = new TamperingProxy(bridgeJson, true);
+                string host = Path.Combine(AppContext.BaseDirectory, "StatuteCity.BridgeHost.dll");
+                var o = new BatchOptions
+                {
+                    ScenarioDirectory = scenDir,
+                    AttachBridgeJson = bridgeJson,
+                    Launch = new System.Collections.Generic.List<string> { "dotnet", host, "--bridge-json", "{bridgeJson}" },
+                    WorkDirectory = dir,
+                    TakeScreenshot = false,
+                    StartupTimeout = TimeSpan.FromSeconds(30),
+                };
+                BatchReport report = await BatchRunner.Run(o);
+                var allErrors = report.Scenarios.SelectMany(x => x.Errors).ToList();
+                Assert.Contains(allErrors, e => e.Contains("turn 1") && e.Contains("stateHash"));
+                Assert.False(report.Ok);
+                var a = report.Scenarios.First(x => x.Process == "A");
+                var b = report.Scenarios.First(x => x.Process == "B");
+                Assert.Equal(a.StateHash, b.StateHash); // only the intermediate /law response was tampered
+            }
+            finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
+        }
+
+        [Fact]
+        public async Task BatchRunner_RejectsMissingTurnHash()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "sc-t5-missing-" + Guid.NewGuid().ToString("N"));
+            string scenDir = Path.Combine(dir, "scenarios");
+            Directory.CreateDirectory(scenDir);
+            try
+            {
+                File.Copy(Path.Combine(TestSupport.RepoRoot, "tests", "batch", "01-normal.json"), Path.Combine(scenDir, "01-normal.json"));
+                string bridgeJson = Path.Combine(dir, "proxy.json");
+                using var proxy = new TamperingProxy(bridgeJson, false, true);
+                var o = new BatchOptions
+                {
+                    ScenarioDirectory = scenDir,
+                    AttachBridgeJson = bridgeJson,
+                    WorkDirectory = dir,
+                    TakeScreenshot = false,
+                };
+                BatchReport report = await BatchRunner.Run(o);
+                Assert.False(report.Ok);
+                var errors = report.Scenarios.SelectMany(x => x.Errors).ToList();
+                Assert.Contains(errors, e => e.Contains("turn 1") && e.Contains("stateHash"));
+                Assert.Equal(3, report.Scenarios[0].StateHashes.Count);
+                Assert.Equal("", report.Scenarios[0].StateHashes[0]);
+            }
+            finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
+        }
+
+        [Fact]
+        public void BatchRunner_RejectsDifferentTurnHashCounts()
+        {
+            var m = typeof(BatchRunner).GetMethod("CompareStateHashSets", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            Assert.NotNull(m);
+            var a = new ScenarioOutcome { Process = "A", StateHashes = new System.Collections.Generic.List<string> { "a" } };
+            var b = new ScenarioOutcome { Process = "B", StateHashes = new System.Collections.Generic.List<string> { "a", "b" } };
+            m.Invoke(null, new object[] { a, b });
+            Assert.Contains(b.Errors, e => e.Contains("count differs"));
+        }
+
+        [Fact]
+        public async Task BatchReport_ContainsEveryTurnStateHash()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "sc-t5-list-" + Guid.NewGuid().ToString("N"));
+            string scenDir = Path.Combine(dir, "scenarios");
+            Directory.CreateDirectory(scenDir);
+            try
+            {
+                File.Copy(Path.Combine(TestSupport.RepoRoot, "tests", "batch", "01-normal.json"), Path.Combine(scenDir, "01-normal.json"));
+                string bridgeJson = Path.Combine(dir, "proxy.json");
+                using var proxy = new TamperingProxy(bridgeJson, false);
+                var o = new BatchOptions
+                {
+                    ScenarioDirectory = scenDir,
+                    AttachBridgeJson = bridgeJson,
+                    WorkDirectory = dir,
+                    TakeScreenshot = false,
+                };
+                BatchReport report = await BatchRunner.Run(o);
+                Assert.True(report.Ok, report.Summary());
+                JsonValue json = report.ToJson();
+                JsonValue first = json.Get("scenarios").Items[0];
+                Assert.Equal("normal", first.Get("name").StringValue);
+                JsonValue hashes = first.Get("stateHashes");
+                Assert.NotNull(hashes);
+                Assert.Equal(JsonKind.Array, hashes.Kind);
+                Assert.Equal(3, hashes.Items.Count);
+                foreach (JsonValue h in hashes.Items)
+                {
+                    Assert.Equal(JsonKind.String, h.Kind);
+                    Assert.Equal(64, h.StringValue.Length);
+                }
+                Assert.Equal(first.Get("stateHash").StringValue, hashes.Items[2].StringValue);
+            }
+            finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
+        }
+
         [Fact]
         public async Task BrokenExpectationIsReported()
         {

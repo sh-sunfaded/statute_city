@@ -80,6 +80,10 @@ namespace StatuteCity.Core.Tests
                 Assert.Equal(2, list.Count);
                 Assert.Equal(list[0].StateHash, list[1].StateHash);
                 Assert.False(string.IsNullOrEmpty(list[0].StateHash));
+                Assert.Equal(20, list[0].StateHashes.Count);
+                Assert.Equal(list[0].StateHashes.Count, list[1].StateHashes.Count);
+                for (int i = 0; i < list[0].StateHashes.Count; i++)
+                    Assert.Equal(list[0].StateHashes[i], list[1].StateHashes[i]);
             }
         }
 

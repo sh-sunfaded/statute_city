@@ -30,6 +30,7 @@ namespace StatuteCity.Testing
         public string Name;
         public string Process;
         public string StateHash;
+        public List<string> StateHashes = new List<string>();
         public List<string> Errors = new List<string>();
         public bool Ok { get { return Errors.Count == 0; } }
     }
@@ -62,6 +63,7 @@ namespace StatuteCity.Testing
                 list.Add(new JsonObjectBuilder()
                     .Add("file", s.File).Add("name", s.Name).Add("process", s.Process).Add("ok", s.Ok)
                     .Add("stateHash", s.StateHash)
+                    .Add("stateHashes", JsonValue.Arr(s.StateHashes.Select(JsonValue.Str).ToList()))
                     .Add("errors", JsonValue.Arr(s.Errors.Select(JsonValue.Str).ToList()))
                     .Build());
             }
@@ -207,6 +209,7 @@ namespace StatuteCity.Testing
                         if (primaryProcess != null && p.Value.Process.Id == primaryProcess.Process.Id) a.Errors.Add("process B has the same pid as process A");
                         ScenarioOutcome b = await RunScenario(p.Value.Client, file, sc, "B", o.WithSlm);
                         report.Scenarios.Add(b);
+                        CompareStateHashSets(a, b);
                         if (!string.Equals(a.StateHash, b.StateHash, StringComparison.Ordinal))
                         {
                             b.Errors.Add("hash differs between processes: A=" + a.StateHash + " B=" + b.StateHash);
@@ -224,6 +227,24 @@ namespace StatuteCity.Testing
                 else primary.Dispose();
             }
             return report;
+        }
+
+        private static void CompareStateHashSets(ScenarioOutcome a, ScenarioOutcome b)
+        {
+            if (a.StateHashes.Count != b.StateHashes.Count)
+            {
+                b.Errors.Add("stateHashes count differs between processes: A=" + a.StateHashes.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " B=" + b.StateHashes.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return;
+            }
+            for (int i = 0; i < a.StateHashes.Count; i++)
+            {
+                if (!string.Equals(a.StateHashes[i], b.StateHashes[i], StringComparison.Ordinal))
+                {
+                    b.Errors.Add("stateHash differs between processes at turn " + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + ": A=" + a.StateHashes[i] + " B=" + b.StateHashes[i]);
+                }
+            }
         }
 
         private static List<string> WithRulesetArgs(List<string> launch, List<(string file, Scenario sc)> scenarios)
@@ -286,7 +307,14 @@ namespace StatuteCity.Testing
                     o.Errors.Add("/law turn " + (i + 1) + " failed: " + l);
                     return o;
                 }
-                if (withSlm) await CheckSlm(client, sc.Turns[i], i + 1, l.Body.Get("stateHash")?.StringValue, o);
+                string turnHash = l.Body == null || l.Body.Get("stateHash") == null ? null : l.Body.Get("stateHash").StringValue;
+                if (string.IsNullOrEmpty(turnHash))
+                {
+                    o.Errors.Add("/law turn " + (i + 1) + " returned an empty or missing stateHash");
+                    turnHash = "";
+                }
+                o.StateHashes.Add(turnHash);
+                if (withSlm) await CheckSlm(client, sc.Turns[i], i + 1, turnHash, o);
             }
             var st = await client.State();
             if (!st.Ok || st.Body == null)
@@ -297,6 +325,10 @@ namespace StatuteCity.Testing
             JsonValue state = st.Body.Get("state");
             string reported = st.Body.Get("stateHash")?.StringValue;
             o.StateHash = reported;
+            if (o.StateHashes.Count > 0 && !string.Equals(o.StateHashes[o.StateHashes.Count - 1], reported, StringComparison.Ordinal))
+            {
+                o.Errors.Add("final stateHash differs from the last turn /law stateHash: lastTurn=" + o.StateHashes[o.StateHashes.Count - 1] + " state=" + reported);
+            }
             if (sc.IsMedieval)
             {
                 if (state == null || state.Get("rulesetId") == null || !string.Equals(state.Get("rulesetId").StringValue, sc.RulesetId, StringComparison.Ordinal))
