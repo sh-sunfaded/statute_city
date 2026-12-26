@@ -2,36 +2,42 @@
 
 English | [日本語](README.ja.md)
 
-The repository for "Statute City", a Unity game built in two-week sprints (2026-12-14 to 12-29).
-A city-building simulation × bureaucratic management (turn-based) where the player freely writes laws as bullet points, and the game interprets them and applies them to the city simulation.
+A turn-based city simulation where you write laws instead of placing buildings. Made with Unity.
 
-## Documents
-- `HANDOVER.md` — handover notes (current state, next local work, undecided judgments)
-- `spec/statute-city-design-v0.6.md` — design document v0.6 (mirror of the canonical canvas "Statute City 設計書". Stage structure S1–S5 clarified)
-- `spec/statute-city-s1-core-spec.md` — S1 strict specification (deterministic core v1.0. Mirror of the canonical canvas "Statute City S1 厳密仕様書")
-- `duet/duet-brief.md` — duet brief
-- `duet/statute-city-v0.4-duet-result.md` — duet stress test results (for design doc v0.4, reflected in v0.5)
+Write a statute in plain Japanese, such as 「工場の排出規制を強化する。」 ("Tighten factory emission rules."), and the game interprets it and applies it to the city. As laws pile up, the city and its economy become distorted, and that bias decides your ending.
 
-## S1 deterministic core
+> **In development.** There is no finished release yet.
 
-- `src/StatuteCity.Core/` — pure C# deterministic core (netstandard2.1 + C# 9, no UnityEngine dependency, asmdef included)
-- `data/` — `balance.json` (tuning values) / `keywords.json` (keyword dictionary) / `endings.json` (12 reference points + 4 hidden, provisional coordinates)
-- `tests/StatuteCity.Core.Tests/` — unit and property tests; `tests/batch/` — inputs and expected values for 6 batch inspections
-- `tools/StatuteCity.Runner/` — CLI that runs batch scenarios and outputs state hashes
-- `docs/s1-implementation-notes.md` — records of specification interpretation and additions
+- Statutes must be written in Japanese. The interface supports Japanese and English.
+- Effects on the city are calculated without AI, so the same laws under the same conditions give the same result.
+- The Gemini API can optionally write the descriptions of the city. Without a key, built-in text is used and the game is fully playable.
+
+## Running it from source
+
+You need .NET SDK 8 and Unity 6000.3.28f1.
 
 ```sh
+git clone https://github.com/sh-sunfaded/statute_city
+cd statute_city
 dotnet test
+./scripts/sync-unity-plugins.sh   # copies the simulation code into the Unity project
 ```
 
-## S2 inspection bridge
+Then open `unity/StatuteCity` in Unity Hub and press Play. Run `sync-unity-plugins.sh` again whenever you change `src/`.
 
-- `src/StatuteCity.Bridge/` — local HTTP server built into the game (127.0.0.1 only, Bearer authentication, bridge.json). No UnityEngine dependency
-- `tools/StatuteCity.BridgeHost/` — headless host that starts the bridge without Unity
-- `tools/StatuteCity.BatchCheck/` — CLI that runs the 6 batch inspections via the bridge
-- `unity/StatuteCity/` — Unity-side connection layer (startup, main thread, screenshots, simple view, build scripts)
-- `docs/s2-bridge.md` — API, status codes, how to run
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `src/StatuteCity.Core/` | Statute interpretation and city simulation, independent of Unity |
+| `src/StatuteCity.Slm/` | City descriptions (Gemini or built-in text) |
+| `src/StatuteCity.Bridge/` | Local API that lets automated tests drive the game |
+| `unity/StatuteCity/` | Unity project |
+| `data/` | Balance values, keywords and endings |
+| `spec/` | Design documents (Japanese) |
+
+Assets used in the game are listed in [docs/assets.md](docs/assets.md).
 
 ## License
 
-MPL-2.0 (see LICENSE)
+[MPL-2.0](LICENSE)
